@@ -4,8 +4,8 @@ import { useUpdateLessonMutation } from '@/features/teacher/lessonEditorApi'
 import type { LessonFields, LessonOut } from '@/features/teacher/lessonEditorApi'
 import { useSubjectsQuery } from '@/features/teacher/teacherApi'
 import Spinner from '@/shared/ui/Spinner'
-import { editor } from './content'
-import { card, field, primaryButton, textarea } from './styles'
+import { editor, workspace } from './content'
+import { darkField, panel, primaryButton, textarea } from './styles'
 import { useAction } from './useAction'
 
 const GRADES = Array.from({ length: 11 }, (_, i) => i + 1)
@@ -20,7 +20,7 @@ function fieldsOf(lesson: LessonOut): LessonFields {
   }
 }
 
-/** Назва, предмет, клас і тексти уроку. Зберігає лише змінені поля (PATCH). */
+/** Назва, предмет, клас і тексти уроку (ліва колонка). Зберігає лише змінені поля (PATCH). */
 export default function LessonDetails({ lesson, readOnly }: { lesson: LessonOut; readOnly: boolean }) {
   const t = editor.details
   const { data: subjects } = useSubjectsQuery()
@@ -53,18 +53,25 @@ export default function LessonDetails({ lesson, readOnly }: { lesson: LessonOut;
     setSavedAt(null)
   }
 
+  const w = workspace.details
+  const label = 'flex flex-col gap-1.5 text-xs leading-4 text-dim'
   return (
-    <form onSubmit={(e) => void submit(e)} className={card}>
-      <h2 className="font-heading text-xl leading-7 text-parchment">{t.title}</h2>
+    <form onSubmit={(e) => void submit(e)} className={`${panel} gap-4`}>
       <fieldset disabled={readOnly || busy} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm text-muted">
-          {t.name}
-          <input required maxLength={200} value={form.title} onChange={(e) => set('title', e.target.value)} className={field} />
+        <label className="flex flex-col gap-2 text-sm leading-5 font-semibold text-parchment">
+          {w.name}
+          <input
+            required
+            maxLength={200}
+            value={form.title}
+            onChange={(e) => set('title', e.target.value)}
+            className={`${darkField} h-12 px-4 text-[15px] font-normal`}
+          />
         </label>
-        <div className="grid gap-4 md:grid-cols-2">
-          <label className="flex flex-col gap-1 text-sm text-muted">
-            {t.subject}
-            <select value={form.subject_id} onChange={(e) => set('subject_id', e.target.value)} className={field}>
+        <div className="grid grid-cols-2 gap-3">
+          <label className={label}>
+            {w.subject}
+            <select value={form.subject_id} onChange={(e) => set('subject_id', e.target.value)} className={darkField}>
               {(subjects ?? []).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -72,12 +79,12 @@ export default function LessonDetails({ lesson, readOnly }: { lesson: LessonOut;
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-sm text-muted">
-            {t.grade}
+          <label className={label}>
+            {w.grade}
             <select
               value={form.grade ?? ''}
               onChange={(e) => set('grade', e.target.value ? Number(e.target.value) : null)}
-              className={field}
+              className={darkField}
             >
               <option value="">{t.noGrade}</option>
               {GRADES.map((g) => (
@@ -88,20 +95,26 @@ export default function LessonDetails({ lesson, readOnly }: { lesson: LessonOut;
             </select>
           </label>
         </div>
-        <label className="flex flex-col gap-1 text-sm text-muted">
-          {t.shelterPart}
-          <span className="text-xs text-dim">{t.shelterHint}</span>
+        <p className="text-xs leading-4 text-dim">{w.hint}</p>
+        <label className={label}>
+          <span className="text-sm leading-5 font-semibold text-parchment">{t.shelterPart}</span>
+          {t.shelterHint}
           <textarea
             maxLength={20000}
             value={form.shelter_part}
             onChange={(e) => set('shelter_part', e.target.value)}
-            className={textarea}
+            className={`${textarea} bg-oil`}
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm text-muted">
-          {t.mainPart}
-          <span className="text-xs text-dim">{t.mainHint}</span>
-          <textarea maxLength={20000} value={form.main_part} onChange={(e) => set('main_part', e.target.value)} className={textarea} />
+        <label className={label}>
+          <span className="text-sm leading-5 font-semibold text-parchment">{t.mainPart}</span>
+          {t.mainHint}
+          <textarea
+            maxLength={20000}
+            value={form.main_part}
+            onChange={(e) => set('main_part', e.target.value)}
+            className={`${textarea} bg-oil`}
+          />
         </label>
       </fieldset>
       {error && (

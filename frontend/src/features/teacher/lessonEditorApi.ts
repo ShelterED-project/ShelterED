@@ -104,6 +104,14 @@ export const lessonEditorApi = baseApi.injectEndpoints({
       query: ({ lessonId, ...body }) => ({ url: `/lessons/${lessonId}/modules`, method: 'POST', body }),
       invalidatesTags: (_result, _error, { lessonId }) => lessonTag(lessonId),
     }),
+    // Назва, тривалість, частина й позиція (порядок). Позиції в межах частини унікальні.
+    updateModule: build.mutation<
+      ModuleOut,
+      { lessonId: string; id: string; patch: Partial<Pick<ModuleOut, 'title' | 'duration_min' | 'part' | 'position'>> }
+    >({
+      query: ({ id, patch }) => ({ url: `/modules/${id}`, method: 'PATCH', body: patch }),
+      invalidatesTags: (_result, _error, { lessonId }) => lessonTag(lessonId),
+    }),
     deleteModule: build.mutation<void, { lessonId: string; id: string }>({
       query: ({ id }) => ({ url: `/modules/${id}`, method: 'DELETE' }),
       invalidatesTags: (_result, _error, { lessonId }) => lessonTag(lessonId),
@@ -133,6 +141,13 @@ export const lessonEditorApi = baseApi.injectEndpoints({
       query: ({ lessonId, ...body }) => ({ url: `/lessons/${lessonId}/tests`, method: 'POST', body }),
       invalidatesTags: (_result, _error, { lessonId }) => lessonTag(lessonId),
     }),
+    updateTest: build.mutation<
+      TestOut,
+      { lessonId: string; id: string; patch: Partial<Pick<TestOut, 'title' | 'window_enabled' | 'window_hours'>> }
+    >({
+      query: ({ id, patch }) => ({ url: `/tests/${id}`, method: 'PATCH', body: patch }),
+      invalidatesTags: (_result, _error, { lessonId }) => lessonTag(lessonId),
+    }),
     deleteTest: build.mutation<void, { lessonId: string; id: string }>({
       query: ({ id }) => ({ url: `/tests/${id}`, method: 'DELETE' }),
       invalidatesTags: (_result, _error, { lessonId }) => lessonTag(lessonId),
@@ -153,6 +168,17 @@ export const lessonEditorApi = baseApi.injectEndpoints({
       }
     >({
       query: ({ lessonId: _lessonId, testId, ...body }) => ({ url: `/tests/${testId}/questions`, method: 'POST', body }),
+      invalidatesTags: (_result, _error, { lessonId }) => lessonTag(lessonId),
+    }),
+    updateQuestion: build.mutation<
+      QuestionOut,
+      {
+        lessonId: string
+        id: string
+        patch: Partial<Pick<QuestionOut, 'kind' | 'prompt' | 'options' | 'answer_key' | 'points' | 'position'>>
+      }
+    >({
+      query: ({ id, patch }) => ({ url: `/questions/${id}`, method: 'PATCH', body: patch }),
       invalidatesTags: (_result, _error, { lessonId }) => lessonTag(lessonId),
     }),
     deleteQuestion: build.mutation<void, { lessonId: string; id: string }>({
@@ -200,13 +226,16 @@ export const {
   useUpdateLessonMutation,
   useDeleteLessonMutation,
   useCreateModuleMutation,
+  useUpdateModuleMutation,
   useDeleteModuleMutation,
   useCreateCardMutation,
   useUpdateCardMutation,
   useDeleteCardMutation,
   useCreateTestMutation,
+  useUpdateTestMutation,
   useDeleteTestMutation,
   useCreateQuestionMutation,
+  useUpdateQuestionMutation,
   useDeleteQuestionMutation,
   usePublishLessonMutation,
   useUnpublishLessonMutation,
