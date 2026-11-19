@@ -1,14 +1,44 @@
 import { pluralUk } from '@/shared/lib/plural'
 
 export const lessonsList = {
-  title: 'Уроки',
-  subtitle: 'Ваші уроки: чернетки й опубліковані',
-  create: 'Новий урок',
+  title: 'Мої уроки',
+  subtitle: (n: number, className: string | null) =>
+    [`${n} ${pluralUk(n, ['урок', 'уроки', 'уроків'])}`, className].filter(Boolean).join(' · '),
+  create: 'Створити урок',
+  createShort: 'Новий',
+  search: 'Пошук уроку',
   loading: 'Завантаження…',
   empty: 'Уроків ще немає. Створіть перший.',
+  nothingFound: 'За цим фільтром уроків немає.',
   offline: 'Немає звʼязку, список не завантажено.',
-  updated: (date: string) => `Змінено ${date}`,
-  version: (v: number) => `версія ${v}`,
+  filters: { all: 'Усі', published: 'Опубліковані', drafts: 'Чернетки', backpack: 'У Рюкзаку' },
+  count: (label: string, n: number) => `${label} · ${n}`,
+  allSubjects: 'Усі предмети',
+  status: (published: boolean, version: number) => (published ? `опубліковано v${version}` : 'чернетка'),
+  modules: (n: number) => `${n} ${pluralUk(n, ['модуль', 'модулі', 'модулів'])}`,
+  test: 'тест',
+  testWindow: (h: number) => `тест з вікном ${h} год`,
+  noTest: 'без тесту',
+  slot: (day: string, time: string, className: string) => `${day} ${time} · ${className}`,
+  notScheduled: 'не призначено',
+  inBackpack: '✓ у Рюкзаку',
+  notInBackpack: 'не в Рюкзаку',
+  edit: 'Редагувати',
+  tomorrow: {
+    title: 'Рюкзак на завтра',
+    titleOn: (day: string) => `Рюкзак на ${day}`,
+    empty: 'Уроків за розкладом немає.',
+    unassigned: 'урок не призначено',
+    total: 'Разом',
+    limit: '/ 50 МБ',
+    notBuilt: 'Пакет ще не зібрано: опублікуйте й призначте уроки.',
+    note: 'Учні отримають його автоматично, щойно відкриють застосунок з інтернетом.',
+  },
+  gap: {
+    title: (time: string) => `Сьогодні о ${time} урок не призначено`,
+    text: 'Учні не отримають урок на цей час у Рюкзак.',
+    open: 'Відкрити розклад',
+  },
 }
 
 export const lessonStatus = { draft: 'Чернетка', published: 'Опубліковано' }
@@ -136,7 +166,8 @@ export const workspace = {
     main: 'Основна частина',
     mainNote: 'звичайний урок у класі',
     module: (n: number, title: string) => `Модуль ${n} · ${title}`,
-    moduleMeta: (minutes: number, cards: number) => `${minutes} хв · ${cards} ${pluralUk(cards, ['картка', 'картки', 'карток'])}`,
+    moduleMeta: (minutes: number, cards: number) =>
+      `${minutes} хв · ${cards} ${pluralUk(cards, ['картка', 'картки', 'карток'])}`,
     addModule: 'Модуль',
     newModuleTitle: 'Новий модуль',
     addCard: '+ картка',
