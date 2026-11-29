@@ -879,3 +879,33 @@ async def test_invalid_cursor_is_422(client, world) -> None:
         assert r.status_code == 422 and r.json()["error"]["code"] == "INVALID_CURSOR", bad
     r = await client.get("/sync/changes", params={"cursor": f"{2**63 - 1}.0"}, headers=headers)
     assert r.status_code == 200 and r.json()["changes"] == []
+
+
+async def test_offline_mark_without_session_goes_to_session_open_at_that_time(
+    client, db_session, world, c
+) -> None:
+    """Перекличку відкрили, коли учень уже був без мережі: відмітка без `session_id` іде в
+    перекличку його класу, відкриту на момент відмітки (і в журнал — уже з нею)."""
+    mark = event("rollcall_status", {"session_id": None, "status": "in_shelter"}, now())
+    results = await send(client, world.student_a, batch(mark))
+    assert statuses(results) == [("accepted", None)]
+    row = await db_session.scalar(
+        select(RollCallStatus).where(RollCallStatus.student_id == world.student_a.id)
+    )
+    assert row.session_id == c.rc.id and row.status == "in_shelter"
+    stored = await db_session.get(SyncEvent, uuid.UUID(mark["client_event_id"]))
+    assert stored.payload["session_id"] == str(c.rc.id)
+
+
+async def test_offline_mark_without_session_when_no_rollcall_is_rejected(
+    client, db_session, world, c
+) -> None:
+    """Переклички тоді не було (закрита раніше чи ще не відкрита) — `no_session`, нічого не
+    застосовано."""
+    c.rc.closed_at = now() - dt.timedelta(minutes=20)
+    await db_session.flush()
+    late = event("rollcall_status", {"status": "safe"}, now())
+    before_open = event("rollcall_status", {"status": "safe"}, now() - dt.timedelta(hours=2))
+    results = await send(client, world.student_a, batch(late, before_open))
+    assert statuses(results) == [("rejected", "no_session"), ("rejected", "no_session")]
+    assert await count(db_session, RollCallStatus) == 0

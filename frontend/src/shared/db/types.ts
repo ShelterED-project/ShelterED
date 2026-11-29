@@ -9,7 +9,7 @@ export type TestAnswers = Record<string, QuestionAnswer>
 
 /** Payload подій за типом, див. docs/sync-protocol.md, розділ 3. */
 export interface EventPayloads {
-  rollcall_status: { session_id: string; status: 'safe' | 'in_shelter' }
+  rollcall_status: { session_id: string | null; status: 'safe' | 'in_shelter' }
   module_progress: { module_id: string; progress_pct: number; completed_at?: string }
   test_attempt: { test_id: string; answers: TestAnswers; completed_at: string }
   survey_answer: { value: 1 | 2 | 3 | 4 | 5 }

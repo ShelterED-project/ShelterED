@@ -6,6 +6,8 @@ const t = {
   delivered: (label: string) => `Відмітку «${label}» отримано.`,
   // session_closed: перекличку закрито раніше, ніж відмітка дійшла (docs/sync-protocol.md, розділ 6).
   closed: (label: string) => `Перекличку вже завершено, відмітку «${label}» не враховано. Скажи про це вчителю.`,
+  // no_session: відмітка без сесії (офлайн), а переклички тоді не було.
+  noSession: (label: string) => `Переклички тоді не було, відмітку «${label}» не враховано.`,
   rejected: (label: string) => `Відмітку «${label}» не враховано. Скажи про це вчителю.`,
 }
 
@@ -25,7 +27,11 @@ export default function DeliveryNote({
   if (delivery.state === 'rejected') {
     return (
       <p role="alert" className="text-sm font-semibold text-accent">
-        {delivery.reason === 'session_closed' ? t.closed(label) : t.rejected(label)}
+        {delivery.reason === 'session_closed'
+          ? t.closed(label)
+          : delivery.reason === 'no_session'
+            ? t.noSession(label)
+            : t.rejected(label)}
       </p>
     )
   }

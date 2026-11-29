@@ -33,6 +33,7 @@ RejectReason = Literal[
     "unknown_entity",
     "forbidden",
     "session_closed",
+    "no_session",
     "student_id_required",
     "relay_not_supported",
 ]
@@ -99,9 +100,12 @@ class TestAttemptPayload(BaseModel):
 
 
 class RollCallStatusPayload(BaseModel):
-    """`rollcall_status`: «я в безпеці» / «я в укритті». Час статусу — `occurred_at` події."""
+    """`rollcall_status`: «я в безпеці» / «я в укритті». Час статусу — `occurred_at` події.
 
-    session_id: uuid.UUID
+    `session_id = null` — пристрій не знав сесії (перекличку відкрили, коли учень уже був
+    без мережі): сервер бере перекличку класу учня, відкриту на момент відмітки."""
+
+    session_id: uuid.UUID | None = None
     status: RollCallStatusValue
 
     model_config = ConfigDict(extra="forbid")

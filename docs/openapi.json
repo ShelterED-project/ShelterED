@@ -6340,12 +6340,19 @@
               },
               {
                 "additionalProperties": false,
-                "description": "`rollcall_status`: «я в безпеці» / «я в укритті». Час статусу — `occurred_at` події.",
+                "description": "`rollcall_status`: «я в безпеці» / «я в укритті». Час статусу — `occurred_at` події.\n\n`session_id = null` — пристрій не знав сесії (перекличку відкрили, коли учень уже був\nбез мережі): сервер бере перекличку класу учня, відкриту на момент відмітки.",
                 "properties": {
                   "session_id": {
-                    "format": "uuid",
-                    "title": "Session Id",
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Session Id"
                   },
                   "status": {
                     "enum": [
@@ -6357,7 +6364,6 @@
                   }
                 },
                 "required": [
-                  "session_id",
                   "status"
                 ],
                 "title": "RollCallStatusPayload",
@@ -6436,6 +6442,7 @@
                   "unknown_entity",
                   "forbidden",
                   "session_closed",
+                  "no_session",
                   "student_id_required",
                   "relay_not_supported"
                 ],

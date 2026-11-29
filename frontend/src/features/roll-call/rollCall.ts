@@ -15,6 +15,7 @@ export async function cacheSessionId(sessionId: string | null): Promise<void> {
   else await db.meta.delete(SESSION_KEY)
 }
 
-export function markStatus(userId: string, sessionId: string, status: RollCallStatus) {
+/** `sessionId = null` — сесія невідома (офлайн): сервер візьме перекличку класу на момент відмітки. */
+export function markStatus(userId: string, sessionId: string | null, status: RollCallStatus) {
   return addEvent('rollcall_status', userId, { session_id: sessionId, status })
 }

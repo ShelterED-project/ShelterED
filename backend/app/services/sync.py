@@ -492,7 +492,10 @@ async def _check_rollcall(
     occurred_at: dt.datetime,
     payload: RollCallStatusPayload,
 ) -> None:
-    """Перекличка класу учня; при ретрансляції ще й клас, який веде вчитель-відправник."""
+    """Перекличка класу учня; при ретрансляції ще й клас, який веде вчитель-відправник.
+    Без `session_id` — сесія класу учня, відкрита на момент відмітки (підставляється в payload)."""
+    if payload.session_id is None:
+        payload.session_id = await _session_at(session, batch, student_id, occurred_at)
     rc = await session.get(RollCallSession, payload.session_id)
     if rc is None:
         raise Rejected("unknown_entity")
@@ -510,6 +513,36 @@ async def _check_rollcall(
         raise Rejected("forbidden")
     if rc.closed_at is not None and _after_close(batch, occurred_at, rc.closed_at):
         raise Rejected("session_closed")
+
+
+async def _session_at(
+    session: AsyncSession, batch: Batch, student_id: uuid.UUID, occurred_at: dt.datetime
+) -> uuid.UUID:
+    """Перекличка класу учня, що йшла в момент відмітки: відкрита не пізніше за неї (з допуском
+    на годинник пристрою) і не закрита до неї (`_after_close`). Кілька — найпізніша. Немає —
+    `no_session`: учень відмітився, коли переклички не було."""
+    corrected = occurred_at + dt.timedelta(milliseconds=batch.clock_skew_ms)
+    latest = max(occurred_at, corrected) + batch.close_grace
+    rows = (
+        await session.execute(
+            select(RollCallSession.id, RollCallSession.closed_at)
+            .join(
+                ClassMembership,
+                and_(
+                    ClassMembership.class_id == RollCallSession.class_id,
+                    ClassMembership.user_id == student_id,
+                    ClassMembership.member_role == "student",
+                ),
+            )
+            .where(RollCallSession.opened_at <= latest)
+            .order_by(RollCallSession.opened_at.desc())
+            .limit(5)
+        )
+    ).all()
+    for session_id, closed_at in rows:
+        if closed_at is None or not _after_close(batch, occurred_at, closed_at):
+            return session_id
+    raise Rejected("no_session")
 
 
 def _after_close(batch: Batch, occurred_at: dt.datetime, closed_at: dt.datetime) -> bool:
@@ -717,6 +750,8 @@ async def _process_event(
             await _check_test_attempt(session, batch, payload)
         elif isinstance(payload, RollCallStatusPayload):
             await _check_rollcall(session, batch, owner, occurred_at, payload)
+            # Сесія могла бути підставлена сервером: у журнал — уже з нею.
+            stored_payload = payload.model_dump(mode="json")
     except Rejected as exc:
         reason = exc.reason
     if relay and reason is not None and reason != "session_closed":
