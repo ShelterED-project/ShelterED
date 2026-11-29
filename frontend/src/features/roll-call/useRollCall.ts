@@ -11,7 +11,7 @@ import type { RollCallStatus } from './types'
 /** Скільки чекати свіжу сесію з сервера перед відміткою, далі — остання відома. */
 const FRESH_TIMEOUT_MS = 3_000
 
-const NO_SESSION = 'Зараз немає активної переклички. Спробуйте, коли вчитель її запустить.'
+const NO_SESSION = 'Зараз немає активної переклички. Спробуй, коли вчитель її запустить.'
 
 /**
  * Що сталося з останньою відміткою: ще в черзі на пристрої, сервер прийняв, або відхилив
@@ -88,5 +88,12 @@ export function useRollCall() {
     setLast({ status, eventId: event.client_event_id })
   }
 
-  return { lastStatus: last?.status ?? null, delivery: delivery ?? null, error, mark }
+  // Сервер щойно відповів: відома поточна перекличка (або що її немає). Без відповіді — undefined.
+  const session = isSuccess
+    ? data.session_id
+      ? { id: data.session_id, isDrill: data.is_drill ?? false, openedAt: data.opened_at ?? null }
+      : null
+    : undefined
+
+  return { lastStatus: last?.status ?? null, delivery: delivery ?? null, error, mark, session }
 }

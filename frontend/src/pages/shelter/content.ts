@@ -13,7 +13,7 @@ export const alert = {
   sound: 'Звук вимкнено',
 }
 
-export const header = { quiet: 'Тихий режим', offline: 'Офлайн', battery: '—' }
+export const header = { quiet: 'Тихий режим', offline: 'Офлайн', online: 'Онлайн', battery: '—' }
 
 export const lesson = {
   eyebrow: 'Урок продовжується',
@@ -61,11 +61,14 @@ export const next = {
 
 export const checkIn = {
   title: 'Перекличка',
-  who: 'Сюди: клас · імʼя вчителя',
-  text: 'Відміться, щоб вчитель і батьки знали, що ти в безпеці.',
+  drill: 'Тренувальна',
+  real: 'Тривога',
+  openedAt: (time: string) => `з ${time}`,
+  text: 'Відмітся, щоб вчитель і батьки знали, що ти в безпеці.',
   shelter: 'Я в укритті',
   safe: 'Я в безпеці вдома',
-  note: 'Зараз без мережі — відправимо автоматично',
+  note: 'Зараз без мережі — відмітка збережеться й відправиться автоматично',
+  none: 'Зараз переклички немає. Коли вчитель її запустить, тут зʼявляться кнопки.',
 }
 
 export const connection = {
