@@ -4,29 +4,51 @@ import mole from '@/assets/landing/mole.svg'
 import Button from '@/shared/ui/Button'
 import { signIn } from '../content'
 
-type MapPointProps = { label: string; left: string; top: string; state: 'done' | 'unknown' | 'here' }
+type MapPointProps = {
+  label: string
+  /** Центр точки у % від мапи (як і пунктир у hero-illustration.svg, масштабується разом з нею) */
+  left: string
+  top: string
+  state: 'done' | 'unknown' | 'here'
+  /**
+   * Де стоїть підпис: від лівого краю мапи (праворуч від точки) або від правого (ліворуч від точки).
+   * Пунктир масштабується з мапою (%), а точка й текст ні (px), тож межа — max() з обох: текст
+   * не перетинає маршрут і не налазить на точку на жодній ширині.
+   */
+  labelAt: { left: string } | { right: string }
+}
 
-function MapPoint({ label, left, top, state }: MapPointProps) {
+function MapPoint({ label, left, top, state, labelAt }: MapPointProps) {
+  const toLeft = 'right' in labelAt
   return (
-    <div className="absolute flex items-center gap-2" style={{ left, top }}>
-      {state === 'done' && (
-        <span className="flex size-10 items-center justify-center rounded-full bg-accent">
-          <img src={checkIcon} alt="" width={16} height={16} />
-        </span>
-      )}
-      {state === 'unknown' && <span className="size-10 rounded-full border-2 border-dashed border-muted bg-surface" />}
-      {state === 'here' && (
-        <span className="flex size-12 items-center justify-center rounded-full border-4 border-parchment bg-oil">
-          <span className="size-10 rounded-full shadow-[0_0_24px_5px_rgba(242,178,92,0.35)]" />
-        </span>
-      )}
-      <span className="flex items-center gap-1 text-sm font-semibold whitespace-nowrap text-parchment">
+    <>
+      <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left, top }}>
+        {state === 'done' && (
+          <span className="flex size-10 items-center justify-center rounded-full bg-accent">
+            <img src={checkIcon} alt="" width={16} height={16} />
+          </span>
+        )}
+        {state === 'unknown' && (
+          <span className="block size-10 rounded-full border-2 border-dashed border-muted bg-surface" />
+        )}
+        {state === 'here' && (
+          <span className="flex size-12 items-center justify-center rounded-full border-4 border-parchment bg-oil">
+            <span className="size-10 rounded-full shadow-[0_0_24px_5px_rgba(242,178,92,0.35)]" />
+          </span>
+        )}
+      </div>
+      <span
+        className={`absolute flex -translate-y-1/2 flex-col gap-1 text-xs font-semibold sm:text-sm whitespace-nowrap text-parchment ${
+          toLeft ? 'items-end' : 'items-start'
+        }`}
+        style={{ ...labelAt, top }}
+      >
         {label}
         {state === 'unknown' && (
-          <span className="ml-1 rounded-md bg-parchment px-2 py-0.5 text-xs font-semibold text-oil">незвідано</span>
+          <span className="rounded-md bg-parchment px-2 py-0.5 text-[11px] font-semibold text-oil sm:text-xs">незвідано</span>
         )}
       </span>
-    </div>
+    </>
   )
 }
 
@@ -59,16 +81,16 @@ export default function Hero() {
 
       <div className="relative aspect-[520/540] w-full max-w-[520px] self-center overflow-hidden rounded-[28px] border border-line bg-surface lg:shrink-0 lg:basis-[520px]">
         <img src={heroIllustration} alt="" className="absolute inset-0 size-full max-w-none" />
-        <span className="absolute top-5 left-5 rounded-full bg-line-soft px-3 py-1.5 text-xs font-bold text-accent">
+        <span className="absolute top-3 left-3 rounded-full bg-line-soft px-2.5 py-1 text-[11px] font-bold text-accent sm:top-5 sm:left-5 sm:px-3 sm:py-1.5 sm:text-xs">
           Режим укриття · офлайн
         </span>
-        <MapPoint label="Натуральні числа" left="8.16%" top="57.97%" state="done" />
-        <MapPoint label="Дроби" left="22.11%" top="42.03%" state="done" />
-        <MapPoint label="Десяткові" left="46.01%" top="28.08%" state="unknown" />
-        <MapPoint label="Відсотки · ти тут" left="36.05%" top="13.14%" state="here" />
+        <MapPoint label="Натуральні числа" left="12%" top="61.7%" state="done" labelAt={{ left: 'max(23%, calc(12% + 28px))' }} />
+        <MapPoint label="Дроби" left="26%" top="45.8%" state="done" labelAt={{ right: 'calc(74% + 28px)' }} />
+        <MapPoint label="Десяткові" left="50%" top="31.8%" state="unknown" labelAt={{ right: 'max(56%, calc(50% + 28px))' }} />
+        <MapPoint label="Відсотки · ти тут" left="40.7%" top="17.6%" state="here" labelAt={{ left: 'max(53%, calc(40.7% + 32px))' }} />
         <div className="absolute right-4 bottom-4 left-4 flex items-end gap-3">
-          <img src={mole} alt="Кріт — маскот ShelterED" width={96} height={96} className="size-16 shrink-0 drop-shadow-[0_0_7px_rgba(242,178,92,0.35)] sm:size-24" />
-          <p className="flex-1 rounded-[18px] rounded-bl-[4px] border border-line bg-surface-2 px-4 py-3 font-mole text-xl leading-[1.25] font-semibold text-parchment sm:text-[22px]">
+          <img src={mole} alt="Кріт — маскот ShelterED" width={96} height={96} className="size-12 shrink-0 drop-shadow-[0_0_7px_rgba(242,178,92,0.35)] sm:size-24" />
+          <p className="flex-1 rounded-[18px] rounded-bl-[4px] border border-line bg-surface-2 px-4 py-3 font-mole text-base leading-[1.25] font-semibold text-parchment sm:text-[22px]">
             Пропустили «Десяткові»? Повернімось разом — я поруч.
           </p>
         </div>
