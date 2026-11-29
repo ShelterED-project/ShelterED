@@ -1,18 +1,11 @@
+import type { ComponentType } from 'react'
 import { createBrowserRouter } from 'react-router'
 import AlertWatcher from '@/features/alerts/AlertWatcher'
 import RequireGuest from '@/features/auth/RequireGuest'
 import RequireRole from '@/features/auth/RequireRole'
-import AdminAlarmsPage from '@/pages/admin/AdminAlarmsPage'
-import AdminClassesPage from '@/pages/admin/AdminClassesPage'
-import AdminPage from '@/pages/admin/AdminPage'
-import AdminSettingsPage from '@/pages/admin/AdminSettingsPage'
-import AdminUsersPage from '@/pages/admin/AdminUsersPage'
 import LandingPage from '@/pages/landing/LandingPage'
 import LoginPage from '@/pages/login/LoginPage'
 import NotFoundPage from '@/pages/not-found/NotFoundPage'
-import ParentPage from '@/pages/parent/ParentPage'
-import ParentProgressPage from '@/pages/parent/ParentProgressPage'
-import ParentSettingsPage from '@/pages/parent/ParentSettingsPage'
 import RegisterPage from '@/pages/register/RegisterPage'
 import ShelterModePage from '@/pages/shelter/ShelterModePage'
 import CalmPage from '@/pages/student/CalmPage'
@@ -21,19 +14,20 @@ import LessonsPage from '@/pages/student/LessonsPage'
 import MePage from '@/pages/student/MePage'
 import StudentSettingsPage from '@/pages/student/SettingsPage'
 import StudentPage from '@/pages/student/StudentPage'
-import ClassMapPage from '@/pages/teacher/ClassMapPage'
-import LessonEditorPage from '@/pages/teacher/lessons/LessonEditorPage'
-import LessonsListPage from '@/pages/teacher/lessons/LessonsListPage'
-import RollCallPage from '@/pages/teacher/RollCallPage'
-import SchedulePage from '@/pages/teacher/SchedulePage'
-import TeacherSettingsPage from '@/pages/teacher/SettingsPage'
-import SyncPage from '@/pages/teacher/SyncPage'
-import TeacherPage from '@/pages/teacher/TeacherPage'
 import RootLayout from './RootLayout'
+
+/**
+ * Сторінки вчителя, батьків і адміністрації вантажаться окремими файлами: учневі на дешевому
+ * телефоні не треба качати редактор уроків (зі стисненням відео) щоразу. Офлайн це не ламає:
+ * Service Worker кешує всі файли збірки заздалегідь (vite.config.ts, globPatterns).
+ */
+const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({ Component: (await load()).default })
 
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
+    // Поки вантажиться файл сторінки при першому відкритті — порожньо (без попередження в консолі).
+    HydrateFallback: () => null,
     children: [
       { path: '/', element: <LandingPage /> },
       {
@@ -64,32 +58,32 @@ export const router = createBrowserRouter([
       {
         element: <RequireRole roles={['teacher']} />,
         children: [
-          { path: '/teacher', element: <TeacherPage /> },
-          { path: '/teacher/lessons', element: <LessonsListPage /> },
-          { path: '/teacher/lessons/:lessonId', element: <LessonEditorPage /> },
-          { path: '/teacher/rollcall', element: <RollCallPage /> },
-          { path: '/teacher/schedule', element: <SchedulePage /> },
-          { path: '/teacher/map', element: <ClassMapPage /> },
-          { path: '/teacher/sync', element: <SyncPage /> },
-          { path: '/teacher/settings', element: <TeacherSettingsPage /> },
+          { path: '/teacher', lazy: page(() => import('@/pages/teacher/TeacherPage')) },
+          { path: '/teacher/lessons', lazy: page(() => import('@/pages/teacher/lessons/LessonsListPage')) },
+          { path: '/teacher/lessons/:lessonId', lazy: page(() => import('@/pages/teacher/lessons/LessonEditorPage')) },
+          { path: '/teacher/rollcall', lazy: page(() => import('@/pages/teacher/RollCallPage')) },
+          { path: '/teacher/schedule', lazy: page(() => import('@/pages/teacher/SchedulePage')) },
+          { path: '/teacher/map', lazy: page(() => import('@/pages/teacher/ClassMapPage')) },
+          { path: '/teacher/sync', lazy: page(() => import('@/pages/teacher/SyncPage')) },
+          { path: '/teacher/settings', lazy: page(() => import('@/pages/teacher/SettingsPage')) },
         ],
       },
       {
         element: <RequireRole roles={['parent']} />,
         children: [
-          { path: '/parent', element: <ParentPage /> },
-          { path: '/parent/progress', element: <ParentProgressPage /> },
-          { path: '/parent/settings', element: <ParentSettingsPage /> },
+          { path: '/parent', lazy: page(() => import('@/pages/parent/ParentPage')) },
+          { path: '/parent/progress', lazy: page(() => import('@/pages/parent/ParentProgressPage')) },
+          { path: '/parent/settings', lazy: page(() => import('@/pages/parent/ParentSettingsPage')) },
         ],
       },
       {
         element: <RequireRole roles={['admin']} />,
         children: [
-          { path: '/admin', element: <AdminPage /> },
-          { path: '/admin/classes', element: <AdminClassesPage /> },
-          { path: '/admin/users', element: <AdminUsersPage /> },
-          { path: '/admin/alarms', element: <AdminAlarmsPage /> },
-          { path: '/admin/settings', element: <AdminSettingsPage /> },
+          { path: '/admin', lazy: page(() => import('@/pages/admin/AdminPage')) },
+          { path: '/admin/classes', lazy: page(() => import('@/pages/admin/AdminClassesPage')) },
+          { path: '/admin/users', lazy: page(() => import('@/pages/admin/AdminUsersPage')) },
+          { path: '/admin/alarms', lazy: page(() => import('@/pages/admin/AdminAlarmsPage')) },
+          { path: '/admin/settings', lazy: page(() => import('@/pages/admin/AdminSettingsPage')) },
         ],
       },
       { path: '*', element: <NotFoundPage /> },
