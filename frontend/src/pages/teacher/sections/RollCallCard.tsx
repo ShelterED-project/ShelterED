@@ -1,6 +1,5 @@
 import iconSafe from '@/assets/parent/status-safe.svg'
 import iconShelter from '@/assets/parent/status-shelter.svg'
-import iconBell from '@/assets/teacher/bell.svg'
 import iconPending from '@/assets/teacher/status-pending.svg'
 import { useTeacherRollCall } from '@/features/teacher/useTeacherRollCall'
 import { rollCall } from '../content'
@@ -41,14 +40,6 @@ export default function RollCallCard({ className = '' }: { className?: string })
     <section className={`flex flex-col gap-4 rounded-[22px] border border-line bg-surface p-5 md:p-6 ${className}`}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-heading text-xl leading-7 text-parchment xl:text-[22px]">{rollCall.title}</h2>
-        {/* TODO: надсилати нагадування тим, хто не відмітився, коли зʼявиться модуль переклички */}
-        <button
-          type="button"
-          className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-[10px] border border-line-strong px-4 text-sm font-semibold text-parchment hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
-        >
-          <img src={iconBell} alt="" width={16} height={16} />
-          {rollCall.remind}
-        </button>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left">

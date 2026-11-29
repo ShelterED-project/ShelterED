@@ -17,7 +17,7 @@ export default function TestFeedbackCard({ studentId, audience }: { studentId: s
 
   return (
     <section className={card}>
-      <h2 className={heading}>📝 {t.title}</h2>
+      <h2 className={heading}>📝 {audience === 'parent' ? t.titleParent : t.title}</h2>
       {query.isError ? (
         <p className="text-sm text-muted">{t.offline}</p>
       ) : query.isLoading ? null : items.length === 0 ? (

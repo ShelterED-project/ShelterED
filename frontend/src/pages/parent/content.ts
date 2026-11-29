@@ -30,33 +30,33 @@ export const safetyStatus = {
 
 export const kpis = {
   lessons: {
-    label: 'Уроків за тиждень',
+    label: 'Уроків дитини за тиждень',
     hint: (started: number) => `розпочато ${started} ${pluralUk(started, ['урок', 'уроки', 'уроків'])}`,
   },
   time: {
-    label: 'Час навчання',
+    label: 'Час навчання дитини',
     value: (minutes: number) => `${minutes} хв`,
     hint: (total: number) => `за весь час ${total} хв`,
   },
   score: {
-    label: 'Середній бал тестів',
+    label: 'Середній бал дитини в тестах',
     hint: (n: number) => (n === 0 ? 'тестів ще немає' : `за ${n} ${pluralUk(n, ['тест', 'тести', 'тестів'])}`),
   },
   gaps: {
-    label: 'Що повторити',
+    label: 'Що повторити дитині',
     hint: (n: number) => (n === 0 ? 'прогалин немає' : pluralUk(n, ['предмет', 'предмети', 'предметів'])),
   },
 }
 
 export const week = {
-  title: 'Навчання за тиждень',
+  title: 'Навчання дитини за тиждень',
   range: 'останні 7 днів',
   minutes: (day: string, minutes: number) => `${day}: ${minutes} хв`,
-  empty: 'За останній тиждень уроків ще не було.',
+  empty: 'За останній тиждень дитина ще не проходила уроків.',
 }
 
 export const homework = {
-  title: 'Що повторити вдома',
+  title: 'Що повторити з дитиною вдома',
   all: 'Усі',
   gap: (subject: string) => ({ title: subject, note: 'тест не складено або вікно тесту спливло' }),
   test: (title: string, status: string) => ({ title, note: status }),
@@ -86,9 +86,9 @@ export const linkChild = {
 }
 
 export const rollCallLog = {
-  title: 'Журнал переклички',
+  title: 'Журнал переклички дитини',
   soon: 'Буде пізніше',
-  text: 'Історія відміток за минулі тривоги. Поки видно лише поточну перекличку вгорі сторінки.',
+  text: 'Історія відміток за минулі тривоги. Поки видно лише поточну відмітку дитини вгорі сторінки.',
 }
 
 export const teacherMessage = {
@@ -98,7 +98,7 @@ export const teacherMessage = {
 }
 
 export const visibility = {
-  title: 'Що ви бачите',
+  title: 'Що ви бачите про дитину',
   items: [
     { text: 'Статус переклички дитини', visible: true },
     { text: 'Прогрес і пропущені теми', visible: true },
@@ -109,24 +109,24 @@ export const visibility = {
 }
 
 export const progressPage = {
-  title: 'Прогрес',
+  title: 'Прогрес дитини',
   subtitle: (name: string) => `Уроки, тести й теми: ${name}`,
   lessons: {
-    title: 'Уроки',
-    empty: 'Уроків ще немає.',
+    title: 'Уроки дитини',
+    empty: 'Дитина ще не проходила уроків.',
     modules: (done: number, total: number) => `${done} з ${total} ${pluralUk(total, ['модуль', 'модулі', 'модулів'])}`,
     minutes: (n: number) => `${n} хв`,
   },
   tests: {
-    title: 'Тести',
-    empty: 'Тестів ще немає.',
+    title: 'Тести дитини',
+    empty: 'Дитина ще не проходила тестів.',
     score: (score: number) => `${Math.round(score)}%`,
     attempts: (n: number) => `${n} ${pluralUk(n, ['спроба', 'спроби', 'спроб'])}`,
     deadline: (date: string) => `до ${date}`,
   },
   map: {
-    title: 'Мапа знань',
-    empty: 'Предметів ще немає.',
+    title: 'Мапа знань дитини',
+    empty: 'У дитини ще немає предметів.',
     lessons: (done: number, total: number) => `${done} з ${total} уроків`,
     gap: 'варто повторити',
     score: (score: number) => `середній бал ${Math.round(score)}%`,
@@ -146,7 +146,7 @@ export const parentSettings = {
   noChildren: 'Дітей ще не додано.',
 }
 
-export type NavId = 'overview' | 'progress' | 'messages' | 'notifications' | 'settings'
+export type NavId = 'overview' | 'progress' | 'messages' | 'settings'
 export type TabId = 'overview' | 'progress' | 'chat' | 'more'
 
 export const navRoutes: Partial<Record<NavId | TabId, string>> = {
@@ -157,16 +157,15 @@ export const navRoutes: Partial<Record<NavId | TabId, string>> = {
 }
 
 export const sidebarNav: { id: NavId; label: string }[] = [
-  { id: 'overview', label: 'Огляд' },
-  { id: 'progress', label: 'Прогрес' },
-  { id: 'messages', label: 'Повідомлення' },
-  { id: 'notifications', label: 'Сповіщення' },
+  { id: 'overview', label: 'Головна' },
+  { id: 'progress', label: 'Прогрес дитини' },
+  { id: 'messages', label: 'Чат з вчителем' },
   { id: 'settings', label: 'Налаштування' },
 ]
 
 export const mobileTabs: { id: TabId; label: string }[] = [
-  { id: 'overview', label: 'Огляд' },
-  { id: 'progress', label: 'Прогрес' },
-  { id: 'chat', label: 'Чат' },
+  { id: 'overview', label: 'Головна' },
+  { id: 'progress', label: 'Прогрес дитини' },
+  { id: 'chat', label: 'Чат з вчителем' },
   { id: 'more', label: 'Налаштування' },
 ]

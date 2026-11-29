@@ -13,7 +13,7 @@ export const alert = {
   sound: 'Звук вимкнено',
 }
 
-export const header = { quiet: 'Тихий режим', offline: 'Офлайн', battery: '—', help: 'Допомога' }
+export const header = { quiet: 'Тихий режим', offline: 'Офлайн', battery: '—' }
 
 export const lesson = {
   eyebrow: 'Урок продовжується',

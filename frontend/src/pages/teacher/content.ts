@@ -65,7 +65,6 @@ export type RollCallState = 'shelter' | 'safe' | 'pending'
 
 export const rollCall = {
   title: 'Перекличка',
-  remind: 'Нагадати',
   note: '«Ще не відмітився» — не привід для паніки: телефон міг просто сісти.',
   empty: 'Перекличка не запущена. Запустіть її, щоб побачити учнів класу.',
   loading: 'Завантаження…',

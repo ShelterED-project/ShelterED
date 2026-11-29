@@ -60,20 +60,15 @@ export default function LoginPage() {
           error={errors.password}
         />
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <label className="flex cursor-pointer items-center gap-3 text-sm text-muted">
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
-              className="size-5 shrink-0 rounded-[2.5px] accent-accent"
-            />
-            Запам’ятати для офлайн-входу
-          </label>
-          <button type="button" className="self-start rounded text-sm font-semibold text-muted hover:text-parchment">
-            Забули пароль?
-          </button>
-        </div>
+        <label className="flex cursor-pointer items-center gap-3 text-sm text-muted">
+          <input
+            type="checkbox"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+            className="size-5 shrink-0 rounded-[2.5px] accent-accent"
+          />
+          Запам’ятати для офлайн-входу
+        </label>
 
         {error && (
           <p role="alert" className="text-sm text-danger">

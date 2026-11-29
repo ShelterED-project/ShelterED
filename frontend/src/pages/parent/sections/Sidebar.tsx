@@ -1,5 +1,4 @@
 import iconMessages from '@/assets/parent/nav-messages.svg'
-import iconNotifications from '@/assets/parent/nav-notifications.svg'
 import iconOverview from '@/assets/parent/nav-overview.svg'
 import iconProgress from '@/assets/parent/nav-progress.svg'
 import iconSettings from '@/assets/parent/nav-settings.svg'
@@ -12,7 +11,6 @@ const icons: Record<NavId, string> = {
   overview: iconOverview,
   progress: iconProgress,
   messages: iconMessages,
-  notifications: iconNotifications,
   settings: iconSettings,
 }
 
