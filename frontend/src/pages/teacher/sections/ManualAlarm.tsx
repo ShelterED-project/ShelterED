@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import iconAlarm from '@/assets/teacher/alarm-bell.svg'
 import { useTeacherAlarm } from '@/features/teacher/useTeacherAlarm'
 import Spinner from '@/shared/ui/Spinner'
@@ -15,6 +15,14 @@ const menuButton =
 export default function ManualAlarm() {
   const { canStart, manualAlert, busy, pending, error, start, end } = useTeacherAlarm()
   const [open, setOpen] = useState(false)
+
+  // Esc закриває меню з будь-якого місця (не лише коли фокус усередині).
+  useEffect(() => {
+    if (!open || busy) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, busy])
 
   const choose = async (isDrill: boolean) => {
     if (await start(isDrill)) setOpen(false)

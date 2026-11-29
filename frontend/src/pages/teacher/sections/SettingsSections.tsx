@@ -20,6 +20,7 @@ import { db } from '@/shared/db/db'
 import { useOutboxCount } from '@/shared/db/useOutboxCount'
 import { dateTimeLabel, shortDateLabel } from '@/shared/lib/date'
 import Spinner from '@/shared/ui/Spinner'
+import { useConfirm } from '@/shared/ui/useConfirm'
 import { teacherRole, teacherSettings as t } from '../content'
 
 function initials(first: string, last: string | null): string {
@@ -148,6 +149,7 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
   const { data: students, isLoading, isError } = useClassStudentsQuery(klass.id, { refetchOnMountOrArgChange: true })
   const [create] = useCreateParentLinkCodeMutation()
   const [resetPin] = useResetStudentPinMutation()
+  const [confirm, dialog] = useConfirm()
   const [notes, setNotes] = useState<Record<string, StudentNote>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -169,8 +171,8 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
   const issueCode = (studentId: string) =>
     run(`code:${studentId}`, studentId, async () => ({ kind: 'code', code: await create(studentId).unwrap() }))
 
-  const reset = (studentId: string, name: string) => {
-    if (!window.confirm(t.students.confirmReset(name))) return
+  const reset = async (studentId: string, name: string) => {
+    if (!(await confirm(t.students.confirmReset(name)))) return
     void run(`pin:${studentId}`, studentId, async () => {
       await resetPin({ classId: klass.id, studentId }).unwrap()
       return { kind: 'pin' }
@@ -179,6 +181,7 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
 
   return (
     <section className="flex flex-col rounded-[22px] border border-line bg-surface px-5 pt-2 pb-5 md:px-6 md:pb-6">
+      {dialog}
       <h2 className="pt-4 pb-1 font-heading text-[22px] leading-7 tracking-[-0.22px] text-parchment">
         {t.students.title(klass.name)}
       </h2>

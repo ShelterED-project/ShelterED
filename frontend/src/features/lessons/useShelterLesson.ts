@@ -23,6 +23,10 @@ export interface ShelterLesson {
   progress: number
   /** Локальний прогрес обраного уроку: зокрема результати тестів від сервера */
   records: LessonProgressRecord[]
+  /** Крок, який учень відкрив для повторного перегляду (?review=); прогрес і результати не змінює */
+  reviewStep: LessonStep | null
+  openReview: (stepId: string) => void
+  closeReview: () => void
   select: (lessonId: string) => void
 }
 
@@ -50,6 +54,8 @@ export function useShelterLesson(): ShelterLesson {
 
   const steps = useMemo(() => (lesson ? buildSteps(lesson.lesson, records ?? []) : []), [lesson, records])
   const currentStep = steps.find((step) => !step.done) ?? null
+  const reviewId = params.get('review')
+  const reviewStep = steps.find((step) => step.id === reviewId) ?? null
   const doneCount = steps.filter((step) => step.done).length
 
   return {
@@ -60,6 +66,9 @@ export function useShelterLesson(): ShelterLesson {
     currentStep,
     progress: steps.length === 0 ? 0 : doneCount / steps.length,
     records: records ?? [],
+    reviewStep,
+    openReview: (stepId) => setParams(lessonId ? { lesson: lessonId, review: stepId } : { review: stepId }, { replace: true }),
+    closeReview: () => setParams(lessonId ? { lesson: lessonId } : {}, { replace: true }),
     select: (id) => setParams({ lesson: id }, { replace: true }),
   }
 }

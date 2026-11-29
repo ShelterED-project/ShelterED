@@ -4,14 +4,14 @@ import { useAppSelector } from '@/app/hooks'
 import { useActiveAlert } from '@/features/alerts/useActiveAlert'
 import { db } from '@/shared/db/db'
 import { rejectionKey } from '@/shared/db/outbox'
-import { cacheSessionId, getCachedSessionId, markStatus } from './rollCall'
+import { cacheSessionId, markStatus } from './rollCall'
 import { useStudentRollCallQuery } from './rollCallApi'
 import type { RollCallStatus } from './types'
 
 /** Скільки чекати свіжу сесію з сервера перед відміткою, далі — остання відома. */
 const FRESH_TIMEOUT_MS = 3_000
 
-const NO_SESSION = 'Зараз немає активної переклички. Спробуйте, коли вчитель її запустить.'
+const NO_SESSION = 'Зараз немає активної переклички. Спробуй, коли вчитель її запустить.'
 
 /**
  * Що сталося з останньою відміткою: ще в черзі на пристрої, сервер прийняв, або відхилив
@@ -66,27 +66,36 @@ export function useRollCall() {
 
   const mark = async (status: RollCallStatus) => {
     if (!userId) return
-    // Спершу питаємо сервер: перекличку могли відкрити щойно. Не відповів (офлайн) —
-    // остання відома сесія: з цієї відповіді або збережена на пристрої.
+    // Спершу питаємо сервер: перекличку могли відкрити щойно.
     // На поганому звʼязку не тримаємо дитину: чекаємо відповіді не довше FRESH_TIMEOUT_MS.
     const fresh = await Promise.race([
       refetch(),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), FRESH_TIMEOUT_MS)),
     ])
-    const sessionId = fresh?.isSuccess
-      ? fresh.data.session_id
-      : isSuccess
-        ? data.session_id
-        : await getCachedSessionId()
-    if (fresh?.isSuccess) void cacheSessionId(fresh.data.session_id)
-    if (!sessionId) {
-      setError(NO_SESSION)
-      return
+    if (fresh?.isSuccess) {
+      void cacheSessionId(fresh.data.session_id)
+      // Сервер відповів, що переклички немає — відмітку не створюємо.
+      if (!fresh.data.session_id) {
+        setError(NO_SESSION)
+        return
+      }
     }
+    // Без відповіді сервера (офлайн, поганий звʼязок) відмітка все одно йде в чергу без сесії:
+    // сервер сам візьме перекличку класу, що йшла в момент відмітки (docs/sync-protocol.md,
+    // розділ 3). Так вона не губиться, навіть якщо перекличку відкрили, коли мережі вже не
+    // було, або збережена сесія застаріла.
+    const sessionId = fresh?.isSuccess ? fresh.data.session_id : null
     const event = await markStatus(userId, sessionId, status)
     setError(null)
     setLast({ status, eventId: event.client_event_id })
   }
 
-  return { lastStatus: last?.status ?? null, delivery: delivery ?? null, error, mark }
+  // Сервер щойно відповів: відома поточна перекличка (або що її немає). Без відповіді — undefined.
+  const session = isSuccess
+    ? data.session_id
+      ? { id: data.session_id, isDrill: data.is_drill ?? false, openedAt: data.opened_at ?? null }
+      : null
+    : undefined
+
+  return { lastStatus: last?.status ?? null, delivery: delivery ?? null, error, mark, session }
 }

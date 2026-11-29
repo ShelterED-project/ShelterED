@@ -33,11 +33,11 @@ export default function SchedulePage() {
               {isLoading ? schedule.loading : isOffline ? schedule.offline : schedule.empty}
             </p>
           ) : (
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
               {days.map((day, i) => (
                 <section
                   key={day.date}
-                  className={`flex flex-col gap-2 rounded-[22px] border bg-surface p-5 md:p-6 ${
+                  className={`flex min-w-0 flex-col gap-2 rounded-[22px] border bg-surface p-5 md:p-6 ${
                     i === 0 ? 'border-accent/40' : 'border-line'
                   }`}
                 >

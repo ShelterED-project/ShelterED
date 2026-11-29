@@ -26,6 +26,7 @@ import { hasUnsaved } from './saveStatus'
 import StartGuide from './StartGuide'
 import { dangerButton, primaryButton, secondaryButton } from './styles'
 import TestsSection from './TestsSection'
+import { useConfirm } from '@/shared/ui/useConfirm'
 import { useAction } from './useAction'
 import { useCopyLesson } from './useCopyLesson'
 import { usePendingSync } from './usePendingSync'
@@ -41,6 +42,7 @@ export default function LessonEditorPage() {
   const [publish] = usePublishLessonMutation()
   const [unpublish] = useUnpublishLessonMutation()
   const del = useAction()
+  const [confirm, dialog] = useConfirm()
   const copy = useCopyLesson()
   const [publishing, setPublishing] = useState(false)
   const [statusError, setStatusError] = useState<string | null>(null)
@@ -66,7 +68,7 @@ export default function LessonEditorPage() {
   }, [])
 
   const deleteLesson = async () => {
-    if (!data || !window.confirm(editor.confirmDelete)) return
+    if (!data || !(await confirm(editor.confirmDelete))) return
     if (await del.run(() => remove(data.id).unwrap())) navigate('/teacher/lessons')
   }
 
@@ -91,6 +93,7 @@ export default function LessonEditorPage() {
 
   return (
     <div className="flex min-h-screen">
+      {dialog}
       <TeacherSidebar activeId="lessons" />
       <div className="flex min-w-0 flex-1 flex-col">
         <TeacherHeader />

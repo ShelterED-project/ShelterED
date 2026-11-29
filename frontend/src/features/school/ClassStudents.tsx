@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { getErrorMessage } from '@/features/auth/errors'
 import { dateTimeLabel } from '@/shared/lib/date'
+import { useConfirm } from '@/shared/ui/useConfirm'
 import { useClassStudentsQuery, useCreateParentLinkCodeMutation, useResetStudentPinMutation } from './schoolApi'
 import type { ClassStudent } from './schoolApi'
 
@@ -26,6 +27,7 @@ function StudentRow({ classId, student }: { classId: string; student: ClassStude
   const [createCode, codeState] = useCreateParentLinkCodeMutation()
   const [resetPin, pinState] = useResetStudentPinMutation()
   const [note, setNote] = useState<string>()
+  const [confirm, dialog] = useConfirm()
 
   async function onCode() {
     setNote(undefined)
@@ -38,7 +40,7 @@ function StudentRow({ classId, student }: { classId: string; student: ClassStude
   }
 
   async function onReset() {
-    if (!window.confirm(t.confirmReset(name(student)))) return
+    if (!(await confirm(t.confirmReset(name(student))))) return
     setNote(undefined)
     try {
       await resetPin({ classId, studentId: student.student_id }).unwrap()
@@ -51,6 +53,7 @@ function StudentRow({ classId, student }: { classId: string; student: ClassStude
   const error = codeState.error ?? pinState.error
   return (
     <li className="flex flex-col gap-2 border-t border-line-soft py-3 first:border-t-0">
+      {dialog}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 text-[15px] font-medium text-parchment">{name(student)}</p>
         <div className="flex gap-2">

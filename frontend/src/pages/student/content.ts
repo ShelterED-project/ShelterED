@@ -63,7 +63,7 @@ export const route = {
 
 export const checkIn = {
   title: 'Перекличка класу',
-  text: 'Відміться, щоб вчитель знав, що ти в безпеці.',
+  text: 'Відмітся, щоб вчитель знав, що ти в безпеці.',
   shelter: 'Я в укритті',
   safe: 'Я в безпеці вдома',
   offlineNote: 'Без мережі — відправимо, щойно зʼявиться зв’язок',
@@ -287,6 +287,11 @@ export const lessonPage = {
   moduleMinutes: (n: number) => `${n} хв`,
   testWindow: (hours: number) => `вікно ${hours} год`,
   testPractice: 'тренувальний',
+  reviewHint: 'Натисни на крок, щоб переглянути його ще раз',
+  reviewBadge: 'Перегляд',
+  reviewNote: 'Це повторний перегляд: твій прогрес і результати не зміняться.',
+  reviewDone: 'Готово',
+  reviewAgain: 'Переглянути ще раз',
   queue: (n: number) => (n === 0 ? 'Черга порожня' : `${n} ${pluralUk(n, ['запис', 'записи', 'записів'])} в черзі`),
   queueSent: 'усе відправлено',
   queueWaiting: 'відправимо, щойно зʼявиться звʼязок',
