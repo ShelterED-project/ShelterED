@@ -39,8 +39,15 @@ export default function AppSidebar({ items, activeId, user, userInHeader = false
               {content}
             </Link>
           ) : (
-            <button key={item.id} type="button" aria-current={isActive ? 'page' : undefined} className={className}>
+            <button
+              key={item.id}
+              type="button"
+              disabled
+              title="Незабаром"
+              className={`${className} cursor-not-allowed opacity-50 hover:bg-transparent`}
+            >
               {content}
+              <span className="hidden rounded-md bg-line-soft px-1.5 py-0.5 text-[11px] text-dim xl:inline">Незабаром</span>
             </button>
           )
         })}

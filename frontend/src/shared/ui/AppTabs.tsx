@@ -26,7 +26,7 @@ export default function AppTabs({ items, activeId }: Props) {
             {content}
           </Link>
         ) : (
-          <button key={tab.id} type="button" aria-current={isActive ? 'page' : undefined} className={className}>
+          <button key={tab.id} type="button" disabled title="Незабаром" className={`${className} cursor-not-allowed opacity-50`}>
             {content}
           </button>
         )

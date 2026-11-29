@@ -11,6 +11,7 @@ import { getErrorMessage } from '@/features/auth/errors'
 import ClassStudents from '@/features/school/ClassStudents'
 import type { ClassOut } from '@/features/teacher/teacherApi'
 import { dateTimeLabel } from '@/shared/lib/date'
+import { useConfirm } from '@/shared/ui/useConfirm'
 import { classesPage as t } from '../content'
 import ClassForm from './ClassForm'
 
@@ -22,6 +23,7 @@ type Props = { klass: ClassOut; teachers: SchoolUser[] }
 export default function ClassCard({ klass, teachers }: Props) {
   const [editing, setEditing] = useState(false)
   const [showStudents, setShowStudents] = useState(false)
+  const [confirm, dialog] = useConfirm()
   const [update, updateState] = useUpdateClassMutation()
   const [remove, removeState] = useDeleteClassMutation()
   const [newCode, codeState] = useNewJoinCodeMutation()
@@ -56,6 +58,7 @@ export default function ClassCard({ klass, teachers }: Props) {
 
   return (
     <section className="flex flex-col gap-4 rounded-[22px] border border-line bg-surface p-5 xl:p-6">
+      {dialog}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-heading text-xl leading-7 text-parchment xl:text-[22px]">{klass.name}</h2>
@@ -68,7 +71,7 @@ export default function ClassCard({ klass, teachers }: Props) {
           <button
             type="button"
             disabled={removeState.isLoading}
-            onClick={() => window.confirm(t.confirmRemove(klass.name)) && void remove(klass.id)}
+            onClick={async () => (await confirm(t.confirmRemove(klass.name))) && void remove(klass.id)}
             className={smallButton}
           >
             {t.remove}
@@ -87,7 +90,7 @@ export default function ClassCard({ klass, teachers }: Props) {
         <button
           type="button"
           disabled={codeState.isLoading}
-          onClick={() => window.confirm(t.confirmNewCode) && void newCode({ classId: klass.id })}
+          onClick={async () => (await confirm(t.confirmNewCode)) && void newCode({ classId: klass.id })}
           className={smallButton}
         >
           {t.newCode}
