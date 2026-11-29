@@ -13,7 +13,7 @@ from app.workers.system import ping
 
 def test_queues():
     names = {queue.name for queue in celery_app.conf.task_queues}
-    assert names == {"default", "push", "sync"}
+    assert names == {"default", "push", "sync", "media"}
     assert celery_app.conf.task_default_queue == "default"
 
 
@@ -121,3 +121,28 @@ async def test_task_is_kept_in_outbox_while_broker_is_down(db_session, monkeypat
 def test_outbox_is_flushed_by_beat():
     entry = celery_app.conf.beat_schedule["outbox-flush"]
     assert entry["task"] == "outbox.flush" and entry["schedule"] <= 60
+
+
+def test_send_ignores_results(monkeypatch):
+    from app.workers import celery_app as module
+
+    sent = {}
+    monkeypatch.setattr(module.celery_app, "send_task", lambda name, **kw: sent.update(kw))
+    module._send("x.y", [], "default", {})
+    assert sent["ignore_result"] is True
+    assert celery_app.conf.task_ignore_result is True
+
+
+def test_outbox_flush_skips_db_without_pending_mark(monkeypatch):
+    """Без позначки в Redis flush не ходить у БД — Neon може засинати."""
+    import asyncio
+
+    from app.workers import outbox
+
+    monkeypatch.setattr(outbox, "_pending", lambda: False)
+
+    def boom():
+        raise AssertionError("DB must not be touched")
+
+    monkeypatch.setattr(outbox, "standalone_session", boom)
+    assert asyncio.run(outbox._flush()) == 0

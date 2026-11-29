@@ -44,6 +44,8 @@ celery_app = Celery(
         "app.workers.wellbeing",
         "app.workers.retention",
         "app.workers.outbox",
+        "app.workers.media",
+        "app.workers.tutor",
     ],
 )
 
@@ -53,7 +55,7 @@ celery_app.conf.update(
     accept_content=["json"],
     timezone="UTC",
     enable_utc=True,
-    task_queues=[Queue("default"), Queue("push"), Queue("sync")],
+    task_queues=[Queue("default"), Queue("push"), Queue("sync"), Queue("media")],
     task_default_queue="default",
     # Задача підтверджується після виконання, а не при отриманні: якщо воркер
     # упаде посеред задачі, вона повернеться в чергу («нічого не губимо»).
@@ -70,6 +72,8 @@ celery_app.conf.update(
     task_soft_time_limit=TASK_SOFT_TIME_LIMIT_S,
     task_time_limit=TASK_SOFT_TIME_LIMIT_S + 30,
     result_expires=3600,
+    # Результати задач не використовуються (лише побічні ефекти в БД).
+    task_ignore_result=True,
     broker_connection_retry_on_startup=True,
     # Періодичні задачі (процес `celery beat`). expires: прострочений запуск (воркер
     # лежав) не виконується пачкою — наступний однаково прийде за розкладом.
@@ -92,13 +96,21 @@ celery_app.conf.update(
         },
         "alerts-lesson-starts": {
             "task": "alerts.lesson_starts",
-            "schedule": float(ALERTS_LESSON_START_INTERVAL_S),
+            # Лише в шкільні години (пн–пт ≈ 7:00–19:00 за Києвом; beat у UTC): поза ними уроки
+            # не починаються, а щохвилинний запит до БД не давав би Neon засинати.
+            "schedule": crontab(minute="*", hour="5-16", day_of_week="mon-fri"),
             "options": {"queue": "default", "expires": ALERTS_LESSON_START_INTERVAL_S},
         },
         "packs-refresh": {
             "task": "packs.refresh_all",
             "schedule": float(settings.packs_refresh_interval_s),
             "options": {"queue": "default", "expires": settings.packs_refresh_interval_s},
+        },
+        # Закешовані пояснення ШІ, які не вдалося згенерувати (AI-сервіс був вимкнений).
+        "tutor-explain-missing": {
+            "task": "tutor.explain_missing",
+            "schedule": float(settings.tutor_explanations_interval_s),
+            "options": {"queue": "default", "expires": settings.tutor_explanations_interval_s},
         },
         "stats-refresh": {
             "task": "stats.refresh_all",
@@ -146,6 +158,9 @@ PUBLISH_RETRY_POLICY = {
 
 
 def _send(name: str, args: list[Any], queue: str, options: dict[str, Any]) -> None:
+    # Результати задач ніхто не читає. Без цього send_task підписується на канал результатів
+    # у Redis (pubsub не потокобезпечний): з пулу потоків це дає «Retry limit exceeded».
+    options.setdefault("ignore_result", True)
     options.setdefault("retry", True)
     options.setdefault("retry_policy", PUBLISH_RETRY_POLICY)
     celery_app.send_task(name, args=args, queue=queue, **options)
@@ -173,7 +188,24 @@ async def enqueue(
             logger.exception("Failed to store task %s in the outbox", name)
 
 
+# Позначка в Redis «в outbox щось є»: beat-задача `outbox.flush` без неї не ходить у БД, тож
+# Neon може засинати між подіями. Якщо Redis недоступний — flush
+# однаково перевіряє БД (fail-open). Ставиться ПІСЛЯ commit рядка, а flush знімає її ДО читання:
+# рядок, закомічений посеред flush, лишається з позначкою й піде наступним запуском.
+OUTBOX_PENDING_KEY = "outbox:pending"
+
+
+def mark_outbox_pending() -> None:
+    from app.workers.redis_client import redis_client
+
+    try:
+        redis_client().set(OUTBOX_PENDING_KEY, "1")
+    except Exception:
+        logger.warning("Cannot mark outbox as pending in Redis")
+
+
 async def _store_in_outbox(name: str, args: list[Any], queue: str) -> None:
     async with standalone_session() as session:
         session.add(TaskOutbox(task_name=name, args=args, queue=queue))
         await session.commit()
+    mark_outbox_pending()

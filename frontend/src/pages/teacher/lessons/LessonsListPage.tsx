@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { skipToken } from '@reduxjs/toolkit/query/react'
 import iconPlus from '@/assets/admin/plus-dark.svg'
+import iconCopy from '@/assets/teacher/editor-copy.svg'
 import iconCalendar from '@/assets/teacher/lessons-calendar.svg'
 import iconSearch from '@/assets/teacher/lessons-search.svg'
 import iconSize from '@/assets/teacher/lessons-size.svg'
@@ -14,17 +15,20 @@ import {
   useClassesQuery,
   useClassScheduleQuery,
   useLessonsQuery,
+  useSchoolLessonsQuery,
   useSubjectsQuery,
 } from '@/features/teacher/teacherApi'
 import type { ClassSchedule, LessonSummary, ScheduleItem } from '@/features/teacher/teacherApi'
 import { bytesLabel } from '@/pages/settings/content'
+import { matchesSearch } from '@/shared/lib/search'
 import { generateId } from '@/shared/lib/uuid'
 import Spinner from '@/shared/ui/Spinner'
 import TeacherHeader from '../sections/TeacherHeader'
 import TeacherSidebar from '../sections/TeacherSidebar'
 import TeacherTabs from '../sections/TeacherTabs'
-import { lessonsList as t, newLesson } from './content'
-import { field, panel, primaryButton, secondaryButton, segment, segmentGroup } from './styles'
+import { guideSteps, lessonsList as t, newLesson } from './content'
+import { eyebrow, field, panel, primaryButton, secondaryButton, segment, segmentGroup } from './styles'
+import { useCopyLesson } from './useCopyLesson'
 
 /** Скільки днів наперед сервер збирає «Рюкзак»: урок у розкладі в цьому вікні потрапляє учням. */
 const DAYS = 7
@@ -33,11 +37,24 @@ const PACK_DAY_LIMIT_BYTES = 50 * 1024 * 1024
 
 type Filter = 'all' | 'published' | 'drafts' | 'backpack'
 
+const LAST_SUBJECT = 'teacher.lastSubject'
+
+function lastSubject(): string {
+  try {
+    return localStorage.getItem(LAST_SUBJECT) ?? ''
+  } catch {
+    return ''
+  }
+}
+
 function NewLessonForm({ onCancel }: { onCancel: () => void }) {
   const { data: subjects } = useSubjectsQuery()
   const [create, { isLoading }] = useCreateLessonMutation()
   const navigate = useNavigate()
-  const [subjectId, setSubjectId] = useState('')
+  // Предмет за замовчуванням — останній обраний (або єдиний): на один вибір менше.
+  const [picked, setPicked] = useState(lastSubject)
+  const list = subjects ?? []
+  const subjectId = list.some((s) => s.id === picked) ? picked : list.length === 1 ? (list[0]?.id ?? '') : ''
   const [title, setTitle] = useState('')
   const [error, setError] = useState<string | null>(null)
   // id уроку створюємо один раз на форму: повторне натискання після обриву мережі не дасть дубля.
@@ -55,6 +72,11 @@ function NewLessonForm({ onCancel }: { onCancel: () => void }) {
         main_part: '',
         grade: null,
       }).unwrap()
+      try {
+        localStorage.setItem(LAST_SUBJECT, subjectId)
+      } catch {
+        // Без сховища просто не запамʼятаємо.
+      }
       navigate(`/teacher/lessons/${id}`)
     } catch (err) {
       setError(errorMessage(err))
@@ -69,7 +91,7 @@ function NewLessonForm({ onCancel }: { onCancel: () => void }) {
       <h2 className="font-heading text-xl leading-7 text-parchment">{newLesson.title}</h2>
       <label className="flex flex-col gap-1 text-sm text-muted">
         {newLesson.subject}
-        <select required value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className={field}>
+        <select required value={subjectId} onChange={(e) => setPicked(e.target.value)} className={field}>
           <option value="" disabled>
             {newLesson.chooseSubject}
           </option>
@@ -84,6 +106,7 @@ function NewLessonForm({ onCancel }: { onCancel: () => void }) {
         {newLesson.name}
         <input
           required
+          autoFocus
           maxLength={200}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -137,12 +160,14 @@ function LessonCard({
   slot,
   className,
   inBackpack,
+  copy,
 }: {
   lesson: LessonSummary
   subject: string
   slot: { date: string; item: ScheduleItem } | null
   className: string | null
   inBackpack: boolean
+  copy: CopyLesson
 }) {
   // Модулі, тест і розмір є лише в повному уроці; RTK Query кешує запит, тож редактор відкриється миттєво.
   const { data: full } = useLessonQuery(lesson.id)
@@ -193,13 +218,60 @@ function LessonCard({
         <span className={`text-xs leading-4 ${inBackpack ? 'font-semibold text-accent' : 'text-dim'}`}>
           {inBackpack ? t.inBackpack : t.notInBackpack}
         </span>
-        <Link
-          to={`/teacher/lessons/${lesson.id}`}
-          aria-label={`${t.edit}: ${lesson.title}`}
-          className="flex size-9 items-center justify-center rounded-lg hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
-        >
-          <img src={iconPencil} alt="" width={16} height={16} />
-        </Link>
+        <div className="flex items-center gap-1">
+          <CopyButton lesson={lesson} copy={copy} />
+          <Link
+            to={`/teacher/lessons/${lesson.id}`}
+            aria-label={`${t.edit}: ${lesson.title}`}
+            className="flex size-9 items-center justify-center rounded-lg hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+          >
+            <img src={iconPencil} alt="" width={16} height={16} />
+          </Link>
+        </div>
+      </div>
+      {copy.error?.id === lesson.id && (
+        <p role="alert" className="px-5 pb-3 text-xs font-semibold text-accent">
+          {copy.error.message}
+        </p>
+      )}
+    </li>
+  )
+}
+
+type CopyLesson = ReturnType<typeof useCopyLesson>
+
+/** Копія уроку в нову чернетку (свого чи колеги). */
+function CopyButton({ lesson, copy }: { lesson: LessonSummary; copy: CopyLesson }) {
+  const busy = copy.busyId === lesson.id
+  return (
+    <button
+      type="button"
+      title={t.copyHint}
+      disabled={copy.busyId !== null}
+      onClick={() => void copy.run(lesson)}
+      className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs leading-4 font-semibold text-muted hover:bg-surface-2 hover:text-parchment focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:opacity-50"
+    >
+      {busy ? <Spinner /> : <img src={iconCopy} alt="" width={16} height={16} />}
+      {busy ? t.copying : t.copy}
+    </button>
+  )
+}
+
+/** Опублікований урок колеги зі школи: лише копіювати собі. */
+function ColleagueCard({ lesson, subject, copy }: { lesson: LessonSummary; subject: string; copy: CopyLesson }) {
+  return (
+    <li className="flex flex-col rounded-[22px] border border-line bg-surface">
+      <div className="flex flex-1 flex-col gap-2 p-5">
+        <span className="truncate text-xs leading-4 text-dim">{subject}</span>
+        <span className="font-heading text-xl leading-[25px] tracking-[-0.2px] text-parchment">{lesson.title}</span>
+      </div>
+      <div className="flex items-center justify-end gap-3 border-t border-line-soft px-5 py-3">
+        {copy.error?.id === lesson.id && (
+          <p role="alert" className="flex-1 text-xs font-semibold text-accent">
+            {copy.error.message}
+          </p>
+        )}
+        <CopyButton lesson={lesson} copy={copy} />
       </div>
     </li>
   )
@@ -231,10 +303,24 @@ export default function LessonsListPage() {
     refetchOnMountOrArgChange: true,
   })
   const manifest = usePackManifestQuery(teacherClass?.id ?? skipToken, { refetchOnMountOrArgChange: true })
+  const { data: colleagues } = useSchoolLessonsQuery()
+  const copy = useCopyLesson()
   const [creating, setCreating] = useState(false)
   const [filter, setFilter] = useState<Filter>('all')
   const [subject, setSubject] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
+  // Пошук в адресі (?q=): після переходу в урок і назад він лишається.
+  const [params, setParams] = useSearchParams()
+  const query = params.get('q') ?? ''
+  const setQuery = (value: string) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (value) next.set('q', value)
+        else next.delete('q')
+        return next
+      },
+      { replace: true },
+    )
   // Час фіксуємо при відкритті: «найближчий слот» не стрибає посеред перегляду.
   const [now] = useState(() => Date.now())
 
@@ -259,7 +345,7 @@ export default function LessonsListPage() {
     backpack: rows.filter((r) => r.inBackpack).length,
   }
   const subjectIds = [...new Set(rows.map((r) => r.lesson.subject_id))]
-  const needle = query.trim().toLowerCase()
+  const inSearch = (l: LessonSummary) => matchesSearch(query, l.title, subjectName.get(l.subject_id))
   const visible = rows.filter(
     (r) =>
       (filter === 'all' ||
@@ -267,8 +353,15 @@ export default function LessonsListPage() {
         (filter === 'drafts' && r.lesson.status === 'draft') ||
         (filter === 'backpack' && r.inBackpack)) &&
       (!subject || r.lesson.subject_id === subject) &&
-      (!needle || r.lesson.title.toLowerCase().includes(needle)),
+      inSearch(r.lesson),
   )
+  // Уроки колег: той самий пошук і предмет; фільтр статусу стосується лише своїх.
+  const theirs = (colleagues ?? []).filter((l) => inSearch(l) && (!subject || l.subject_id === subject))
+  const resetFilters = () => {
+    setQuery('')
+    setFilter('all')
+    setSubject(null)
+  }
 
   // Наступний навчальний день після сьогодні й незаповнені слоти сьогодні.
   const today = new Date(now).toLocaleDateString('sv-SE')
@@ -312,6 +405,9 @@ export default function LessonsListPage() {
                   placeholder={t.search}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setQuery('')
+                  }}
                   className="h-12 w-full rounded-[10px] border border-line bg-surface pr-4 pl-9 text-sm text-parchment placeholder:text-dim focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
                 />
               </div>
@@ -362,15 +458,36 @@ export default function LessonsListPage() {
           </div>
 
           <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start xl:gap-6">
-            <div className="min-w-0">
-              {!lessons.data || lessons.data.length === 0 ? (
+            <div className="flex min-w-0 flex-col gap-6">
+              {lessons.data && lessons.data.length === 0 && !creating ? (
+                <section className={`${panel} gap-4 border-accent/40 md:p-6`}>
+                  <h2 className="font-heading text-xl leading-7 text-parchment">{t.emptyTitle}</h2>
+                  <p className="text-sm text-muted">{t.emptyText}</p>
+                  {theirs.length > 0 && <p className="text-sm text-muted">{t.emptyColleagues}</p>}
+                  <ol className="grid gap-3 md:grid-cols-3">
+                    {guideSteps.map((step, i) => (
+                      <li key={step.title} className="flex flex-col gap-1 rounded-2xl border border-line-soft bg-surface-2 p-4">
+                        <p className={eyebrow}>{i + 1}</p>
+                        <p className="text-[17px] font-semibold text-parchment">{step.title}</p>
+                        <p className="text-sm text-muted">{step.text}</p>
+                      </li>
+                    ))}
+                  </ol>
+                  <button type="button" onClick={() => setCreating(true)} className={`${primaryButton} self-start`}>
+                    {t.create}
+                  </button>
+                </section>
+              ) : !lessons.data || lessons.data.length === 0 ? (
                 <p role="status" className="text-sm text-muted">
-                  {lessons.isLoading ? t.loading : lessons.isError ? t.offline : t.empty}
+                  {lessons.isLoading ? t.loading : lessons.isError ? t.offline : ''}
                 </p>
               ) : visible.length === 0 ? (
-                <p role="status" className="text-sm text-muted">
-                  {t.nothingFound}
-                </p>
+                <div role="status" className="flex flex-wrap items-center gap-3">
+                  <p className="text-sm text-muted">{t.nothingFound}</p>
+                  <button type="button" onClick={resetFilters} className={secondaryButton}>
+                    {t.clearSearch}
+                  </button>
+                </div>
               ) : (
                 <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
                   {visible.map(({ lesson, slot, inBackpack }) => (
@@ -381,9 +498,31 @@ export default function LessonsListPage() {
                       slot={slot}
                       className={teacherClass?.name ?? null}
                       inBackpack={inBackpack}
+                      copy={copy}
                     />
                   ))}
                 </ul>
+              )}
+
+              {theirs.length > 0 && (
+                <section aria-labelledby="colleagues-title" className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-1">
+                    <h2 id="colleagues-title" className="font-heading text-xl leading-7 text-parchment">
+                      {t.colleaguesTitle}
+                    </h2>
+                    <p className="text-sm text-dim">{t.colleaguesHint}</p>
+                  </div>
+                  <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
+                    {theirs.map((lesson) => (
+                      <ColleagueCard
+                        key={lesson.id}
+                        lesson={lesson}
+                        subject={subjectName.get(lesson.subject_id) ?? '—'}
+                        copy={copy}
+                      />
+                    ))}
+                  </ul>
+                </section>
               )}
             </div>
 

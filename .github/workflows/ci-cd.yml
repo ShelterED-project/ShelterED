@@ -5,6 +5,18 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  # Ручний запуск деплою (Actions → CI/CD Pipeline → Run workflow), за потреби з демо-даними.
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Заповнити демо-даними (python -m app.cli seed --allow-prod; потрібен секрет SEED_PASSWORD)"
+        type: boolean
+        default: false
+
+# Деплої з main по черзі: другий не підхопить образ першого.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.ref) || 'deploy-main' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -51,6 +63,7 @@ jobs:
       - name: Запуск лінтера Ruff
         run: |
           ruff check backend/
+          ruff format --check backend/
 
       - name: Запуск лінтера Flake8
         run: |
@@ -88,13 +101,102 @@ jobs:
         with:
           context: ./backend
           file: ./backend/Dockerfile
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          tags: ${{ env.IMAGE_PREFIX }}/backend:latest
+          push: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+          build-args: GIT_SHA=${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/backend:latest
+            ${{ env.IMAGE_PREFIX }}/backend:${{ github.sha }}
 
       - name: Build and Push Frontend
         uses: docker/build-push-action@v5
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          tags: ${{ env.IMAGE_PREFIX }}/frontend:latest
+          push: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/frontend:latest
+            ${{ env.IMAGE_PREFIX }}/frontend:${{ github.sha }}
+  deploy:
+    needs: docker-build-push
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Деплой на AWS EC2 по SSH
+        uses: appleboy/ssh-action@v1
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
+          AI_SERVICE_URL: ${{ secrets.AI_SERVICE_URL }}
+          AI_INTERNAL_KEY: ${{ secrets.AI_INTERNAL_KEY }}
+          ALERTS_API_TOKEN: ${{ secrets.ALERTS_API_TOKEN }}
+          SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
+          IMAGE_TAG: ${{ github.sha }}
+          RUN_SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.seed && 'true' || 'false' }}
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          envs: IMAGE_TAG,DATABASE_URL,DATABASE_URL_DIRECT,AI_SERVICE_URL,AI_INTERNAL_KEY,ALERTS_API_TOKEN,SEED_PASSWORD,RUN_SEED
+          script_stop: true
+          script: |
+            set -e
+            cd ~/shelter-app
+            git fetch origin main
+            git checkout -B main origin/main
+
+            # Секрети з GitHub → .env (лише непорожні; значення в лог не друкуються).
+            touch .env && chmod 600 .env
+            upsert() {
+              [ -z "$2" ] && return 0
+              grep -v "^$1=" .env > .env.tmp || true
+              printf '%s=%s\n' "$1" "$2" >> .env.tmp
+              mv .env.tmp .env && chmod 600 .env
+            }
+            upsert DATABASE_URL "$DATABASE_URL"
+            upsert DATABASE_URL_DIRECT "$DATABASE_URL_DIRECT"
+            upsert AI_SERVICE_URL "$AI_SERVICE_URL"
+            upsert AI_INTERNAL_KEY "$AI_INTERNAL_KEY"
+            upsert ALERTS_API_TOKEN "$ALERTS_API_TOKEN"
+
+            # Образи саме цього коміту (тег = sha), а не «останні»; можна відкотитись на будь-який sha.
+            export IMAGE_TAG
+            docker compose -f docker-compose.prod.yml pull
+
+            # Бекенд при старті сам застосовує міграції до Neon (backend/start.sh).
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            # Redis, створений до зміни мережі compose, міг лишитися без DNS-імені `redis` у мережі
+            # проєкту: тоді backend і Celery його не бачать. Перестворюємо його.
+            nets() { docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$1" 2>/dev/null; }
+            sleep 5
+            if [ "$(nets shelter_redis)" != "$(nets shelter_backend)" ] || ! docker exec shelter_backend getent hosts redis >/dev/null 2>&1; then
+              echo "Redis is not reachable by name: recreating"
+              docker compose -f docker-compose.prod.yml up -d --force-recreate redis
+              docker compose -f docker-compose.prod.yml restart backend celery_worker celery_media celery_beat
+            fi
+            docker image prune -f
+            sleep 10
+            docker compose -f docker-compose.prod.yml ps
+
+            if [ "$RUN_SEED" = "true" ]; then
+              if [ -z "$SEED_PASSWORD" ]; then echo "SEED_PASSWORD secret is not set"; exit 1; fi
+              for i in $(seq 1 30); do docker exec shelter_backend python -c "import urllib.request as u; u.urlopen('http://localhost:8000/health')" >/dev/null 2>&1 && break; sleep 3; done
+              docker exec -e SEED_PASSWORD="$SEED_PASSWORD" shelter_backend python -m app.cli seed --allow-prod
+            fi
+            # Бекенд спершу застосовує міграції, тож чекаємо до ~2 хв, перш ніж вважати деплой невдалим.
+            for i in $(seq 1 40); do
+              if curl -fsS http://127.0.0.1:8000/health; then
+                echo
+                # Коротка діагностика фонових задач (без секретів): видно, чи Celery працює.
+                echo "--- networks: redis=[$(nets shelter_redis)] backend=[$(nets shelter_backend)]"
+                sleep 20
+                for c in shelter_celery shelter_celery_media shelter_celery_beat; do
+                  echo "--- $c: $(docker inspect -f 'status={{.State.Status}} oom={{.State.OOMKilled}} restarts={{.RestartCount}} exit={{.State.ExitCode}}' "$c")"
+                  docker logs --tail 20 "$c" 2>&1 | tail -20
+                done
+                echo "--- redis from backend:"
+                docker exec shelter_backend python -c "from app.core.config import get_settings as g; import redis; print(redis.Redis.from_url(g().redis_url, socket_timeout=3).ping())" 2>&1 | tail -3
+                exit 0
+              fi
+              sleep 3
+            done
+            echo "Backend is not healthy"; docker logs --tail 60 shelter_backend; exit 1

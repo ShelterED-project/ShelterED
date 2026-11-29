@@ -17,15 +17,25 @@ export const dangerButton =
 
 export const card = 'flex flex-col gap-4 rounded-[22px] border border-line bg-surface p-5 md:p-6'
 
-// Редактор у три колонки (макет «Новий урок»).
+/** Маленька кнопка-іконка (↑, ↓, ✕): 40 px, щоб влучати пальцем. */
+export const iconButton =
+  'inline-flex size-10 shrink-0 items-center justify-center rounded-[10px] text-base text-muted hover:bg-surface-2 hover:text-parchment focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:opacity-30'
+
+/** Кнопка-посилання без рамки (+ варіант, Згорнути). */
+export const linkButton =
+  'inline-flex min-h-10 items-center gap-1 self-start rounded px-1 text-sm font-semibold text-muted hover:text-parchment focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:opacity-50'
+
+/** Кнопка додавання в рядку (+ Текст, + Фото чи відео…). */
+export const addButton =
+  'inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-[10px] border border-dashed border-line-strong px-4 text-sm font-semibold whitespace-nowrap text-parchment hover:border-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:opacity-50'
+
+/** Поле без рамки для редагування на місці (назва модуля, тесту). */
+export const inlineField =
+  'h-11 min-w-0 flex-1 rounded-[10px] border border-transparent bg-transparent px-2 text-[17px] font-semibold text-parchment placeholder:text-dim hover:border-line focus-visible:border-line focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:opacity-60'
+
+// Панелі, підписи й перемикачі сторінки «Мої уроки».
 export const panel = 'flex flex-col rounded-[22px] border border-line bg-surface p-5'
-export const darkField =
-  'h-11 rounded-[10px] border border-line bg-oil px-3 text-sm font-semibold text-parchment focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:opacity-60'
-export const darkTextarea =
-  'min-h-[72px] rounded-[12px] border border-line bg-oil px-4 py-3 text-[17px] leading-[25.5px] text-parchment placeholder:text-dim focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30 focus-visible:outline-none disabled:opacity-60'
 export const eyebrow = 'text-xs leading-4 font-semibold tracking-[0.96px] text-accent uppercase'
-export const dashedButton =
-  'flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-line-strong text-xs leading-4 font-semibold text-parchment hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:opacity-50'
 export const segmentGroup = 'flex shrink-0 rounded-xl border border-line bg-surface p-1'
 export const segment = (active: boolean) =>
   `h-9 rounded-lg px-4 text-sm leading-5 font-semibold focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:opacity-60 ${

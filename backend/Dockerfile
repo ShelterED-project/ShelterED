@@ -14,6 +14,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     ENVIRONMENT=prod \
     MEDIA_ROOT=/app/media
 
+# ffmpeg: стиснення відео сервером (Celery-задача `media.process_video`).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN useradd --create-home --uid 1000 app
 
 WORKDIR /app
@@ -21,6 +26,7 @@ COPY --from=build /install /usr/local
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
+COPY --chmod=755 start.sh ./start.sh
 # Том для медіа монтується сюди; власник — непривілейований користувач.
 RUN mkdir -p /app/media && chown app:app /app/media
 
@@ -34,4 +40,9 @@ EXPOSE 8000
 # Never "*" while the API port is reachable bypassing Nginx: clients could spoof their IP.
 ENV FORWARDED_ALLOW_IPS=127.0.0.1,::1
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+# Коміт збірки для /version (CI передає --build-arg GIT_SHA).
+ARG GIT_SHA
+ENV GIT_SHA=$GIT_SHA
+
+# Міграції + uvicorn (див. start.sh). Celery-воркери перевизначають command і міграцій не запускають.
+CMD ["./start.sh"]

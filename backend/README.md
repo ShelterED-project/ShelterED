@@ -22,13 +22,15 @@ app/
 |---|---|---|
 | `auth` | вхід, JWT (access + refresh), OAuth 2.0 PKCE, ролі й перевірка доступу | B3, B15.3 |
 | `school` | школи, класи, користувачі, членство, розклад | B2.1, B2.3, B5.1, B5.2 |
-| `lessons` | предмети, уроки, модулі, картки, тести, медіа, тест із вікном | B2.2, B5.3, B5.4, B11 |
+| `lessons` | предмети, уроки, модулі, картки, тести, медіа, тест із вікном, порядок і копія уроку | B2.2, B5.3, B5.4, B11 |
 | `packs` | пакети знань «Рюкзак»: збірка, маніфест, завантаження | B2.4, B6 |
 | `sync` | прийом подій `POST /sync/events`, `GET /sync/changes`, агрегати | B2.5, B9, B10 |
 | `rollcall` | сесії й статуси переклички | B2.6, B12 |
 | `alerts` | тривоги: опитування API тривог, ручна тривога, журнал | B2.6, B7 |
 
-Також `push` (Web Push, B8) і `tutor` (проксі до AI-сервісу, B13). Ендпоінти `tutor` поки заглушки контракту (B4, `app/api/stub.py`): перевіряють автентифікацію й роль і відповідають `501 NOT_IMPLEMENTED`; успішні відповіді описані в OpenAPI з прикладами.
+Також `push` (Web Push, B8) і `tutor` (ШІ-репетитор, B13): `POST /tutor/ask` проксує запит до AI-сервісу й зберігає стан розмови на сервері; закешовані пояснення модулів входять у пакет «Рюкзака». Контракт — `docs/ai-contract.md`.
+
+Спільні модулі без власного домену: `services/idempotency.py` (створення з клієнтським id), `services/grading.py` (перевірка відповіді на питання тесту за типом `single`/`multiple`/`text`/`match`; нею користуються `sync` і агрегати `stats`).
 
 Залежності між шарами йдуть в один бік: `api → services → models`. Роутер не звертається до БД напряму, а сервіс нічого не знає про HTTP.
 
@@ -41,7 +43,7 @@ app/
 - **Батьки**: вчитель чи адмін видає код `POST /students/{id}/parent-link-codes` (7 днів), батьки вводять його в `POST /parent/link`.
 - Адмін створює вчителів, батьків, адмінів: `POST /admin/users`.
 - Блокування акаунтів немає (діти могли б блокувати однокласників). Захист від підбору PIN і паролів — rate limiting невдалих спроб (`app/core/rate_limit.py`, Redis БД 2): `POST /auth/student/join` — на пару IP + (код класу + ім'я) (`RATE_LIMIT_JOIN_ACCOUNT`, 10) і на IP (`RATE_LIMIT_JOIN_IP`, 300), `POST /auth/authorize` — на пару IP + email і на IP (`RATE_LIMIT_LOGIN_*`, 10 / 300); для обох — ще загальний ліміт на акаунт з усіх IP (`RATE_LIMIT_*_ACCOUNT_ALL_IPS`, 100) проти перебору зі зміною IP. Ключ акаунта містить IP, тож однокласник, що перебирає чужий PIN, блокує лише себе, а власник входить з іншого IP; ліміт на IP високий, бо клас чи школа часто за одним NAT, фіксоване вікно `RATE_LIMIT_WINDOW_S` (900 с). Понад ліміт — 429 `RATE_LIMITED` з `Retry-After`; успішні входи не рахуються. Redis недоступний — вхід дозволено (fail-open) з попередженням у лог. `POST /auth/token` не обмежується: `code` і refresh-токен — випадкові рядки, які не підібрати. За Nginx справжній IP — через `uvicorn --proxy-headers` і `FORWARDED_ALLOW_IPS` (IP чи підмережа Nginx; у Dockerfile за замовчуванням лише localhost), інакше всі клієнти ділять лічильники IP Nginx.
-- Ліміт запитів (рахується кожен, `enforce` у `app/core/rate_limit.py`): `POST /tutor/ask` — на учня (`RATE_LIMIT_TUTOR`, 20 за `RATE_LIMIT_TUTOR_WINDOW_S` 600 с), `POST /sync/events` від вчителя (ретрансляція з локального сервера укриття) — на вчителя (`RATE_LIMIT_QR_RELAY`, 120 за 600 с). Створення нових учнів у `POST /auth/student/join` — на пару IP + клас (`RATE_LIMIT_JOIN_NEW_STUDENTS`, 40 за `RATE_LIMIT_JOIN_NEW_STUDENTS_WINDOW_S` 900 с): хто знає код класу, не засипле клас вигаданими іменами, а весь клас за одним шкільним NAT входить; вхід наявних учнів не рахується. Ліміт перевіряється до відповіді 501 заглушок; синхронізація учня не обмежується. Понад ліміт — 429 `RATE_LIMITED` з `Retry-After`.
+- Ліміт запитів (рахується кожен, `enforce` у `app/core/rate_limit.py`): `POST /tutor/ask` — на учня (`RATE_LIMIT_TUTOR`, 20 за `RATE_LIMIT_TUTOR_WINDOW_S` 600 с), `POST /sync/events` від вчителя (ретрансляція з локального сервера укриття) — на вчителя (`RATE_LIMIT_QR_RELAY`, 120 за 600 с). Створення нових учнів у `POST /auth/student/join` — на пару IP + клас (`RATE_LIMIT_JOIN_NEW_STUDENTS`, 40 за `RATE_LIMIT_JOIN_NEW_STUDENTS_WINDOW_S` 900 с): хто знає код класу, не засипле клас вигаданими іменами, а весь клас за одним шкільним NAT входить; вхід наявних учнів не рахується. Повтор того самого `request_id` у `POST /tutor/ask` ліміт не витрачає; синхронізація учня не обмежується. Понад ліміт — 429 `RATE_LIMITED` з `Retry-After`.
 - Заголовки безпеки (`app/core/security_headers.py`): на всіх відповідях `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`; на `/auth/*` — `Cache-Control: no-store`. `Strict-Transport-Security: max-age=HSTS_MAX_AGE_S` — лише якщо `HSTS_ENABLED=true` або `ENVIRONMENT=prod` і запит прийшов по HTTPS (схему ставить `uvicorn --proxy-headers` за `X-Forwarded-Proto` від довіреного Nginx). Редирект HTTP→HTTPS і HSTS для фронтенду — у Nginx.
 - Видалення даних учня (B15.5): батьки дитини або адміністрація школи створюють запит `POST /students/{id}/deletion-requests` (`id` від клієнта, причина — лише з переліку), адміністрація школи бачить `GET /deletion-requests?status=pending` і вирішує `POST /deletion-requests/{id}/confirm` (безповоротне видалення учня й усіх його даних каскадом, ідемпотентно) або `/reject`; батьки бачать статус своїх запитів у `GET /deletion-requests`. Журнал `data_deletion_log` — без персональних даних. Інвентаризація даних і строки зберігання — `docs/data-inventory.md`.
 - Залежності доступу: `app/api/deps.py` (`get_current_user`, `require_roles`, `get_accessible_class`, `get_accessible_student`).
@@ -102,7 +104,7 @@ Redis для розробки піднімається в Docker на порту
 
 ```
 docker compose -f docker-compose.dev.yml up -d redis
-celery -A app.workers.celery_app worker -Q default,push,sync -l info --pool=solo
+celery -A app.workers.celery_app worker -Q default,push,sync,media -l info --pool=solo
 ```
 
 `--pool=solo` потрібен лише на Windows (там Celery не підтримує стандартний prefork-пул); у Docker і на Linux цей прапорець не потрібен.
@@ -118,7 +120,8 @@ celery -A app.workers.celery_app beat -l info
 - `alerts.poll` — кожні `ALERTS_POLL_INTERVAL_S` (30 с) опитує API тривог alerts.in.ua. Без `ALERTS_API_TOKEN` нічого не робить (лишається ручна кнопка «Тривога»). Школу вмикає тривога її області (`school.region_code`) або, якщо адмін указав точні локації (`PUT /schools/{id}/alert-locations`: uid району, громади, міста з таблиці «Повний список локацій» на https://devs.alerts.in.ua/), тривога цього району / громади / міста; будь-який тип тривоги. Кілька тривог одночасно — один запис у журналі й один push; відбій — коли не лишилось жодної. Деталі — `docs/db-schema.md`, «Рішення B7».
 - `packs.refresh_all` — кожні `PACKS_REFRESH_INTERVAL_S` (1 год) перезбирає пакети «Рюкзака» всіх класів на 7 днів наперед. Перезбірку після публікації уроку чи зміни розкладу API ставить одразу (`packs.rebuild_for_lesson`, `packs.rebuild_class`); без змін вмісту нова версія не створюється.
 - `stats.refresh_all` — кожні `STATS_REFRESH_INTERVAL_S` (1 год) перераховує агрегати кабінетів (B14) усіх учнів і класів і навчання під час тривог шкіл (за `STATS_ALERT_LOOKBACK_DAYS`): новий день у розкладі, зміни уроків, пропущені задачі. Після кожного пакета синхронізації з прийнятими подіями API одразу ставить `stats.recompute_student` (рядки учня), а та — відкладений на `STATS_CLASS_DEBOUNCE_S` `stats.recompute_class` (один в очікуванні на клас). Відбій тривоги (з API, ручний чи автоматичний) одразу ставить `stats.recompute_alert_study` для шкіл, де він був.
-- `retention.purge` — щодня о 02:00 UTC: строки зберігання (`RETENTION_*`, `docs/data-inventory.md`) — payload `sync_event` старших за 180 днів стирається, відхилені події видаляються; прострочені refresh-токени й коди авторизації (через 7 днів), коди прив'язки батьків (через 30 днів), журнал переглядів «Як ти зараз?» (365 днів).
+- `tutor.explain_missing` — кожні `TUTOR_EXPLANATIONS_INTERVAL_S` (1 год) ставить `tutor.explain_lesson` для опублікованих уроків без закешованих пояснень ШІ (AI-сервіс був вимкнений). Пояснення кешуються за вмістом модуля (`docs/ai-contract.md`), тож повторна публікація чи копія з тим самим текстом LLM не викликає. Публікація уроку ставить `tutor.explain_lesson` одразу; AI недоступний — повтор кожні 15 хв до доби. Після нових пояснень — `packs.rebuild_for_lesson`. Без `AI_SERVICE_URL` нічого не робить.
+- `retention.purge` — щодня о 02:00 UTC: строки зберігання (`RETENTION_*`, `docs/data-inventory.md`) — payload `sync_event` старших за 180 днів стирається, відхилені події видаляються; прострочені refresh-токени й коди авторизації (через 7 днів), коди прив'язки батьків (через 30 днів), журнал переглядів «Як ти зараз?» (365 днів), розмови з ШІ-репетитором без активності (30 днів).
 
 ## Docker-образ
 
@@ -126,7 +129,7 @@ celery -A app.workers.celery_app beat -l info
 
 - API: команда за замовчуванням (`uvicorn ... --proxy-headers`), порт 8000, перевірка `GET /health` (живий) і `GET /health/ready` (БД і Redis);
 - міграції перед стартом API: `alembic upgrade head` (потрібен `DATABASE_URL_DIRECT`);
-- воркер: `celery -A app.workers.celery_app worker -Q default,push,sync -l info`;
+- воркер: `celery -A app.workers.celery_app worker -Q default,push,sync -l info` і окремий для стиснення відео: `-Q media --concurrency=1`;
 - beat (рівно один): `celery -A app.workers.celery_app beat -l info -s /tmp/celerybeat-schedule`.
 
 Обов'язкові змінні: `DATABASE_URL`, `DATABASE_URL_DIRECT` (для міграцій), `JWT_SECRET`, `REDIS_URL`, `REDIS_RESULT_URL`, `RATE_LIMIT_REDIS_URL` (усі три Redis-URL за замовчуванням дивляться на `localhost:6380`, у контейнері їх треба задати), для push — `VAPID_*`. `FORWARDED_ALLOW_IPS` — IP чи підмережа Nginx. Медіа пишуться в `/app/media` — туди монтується том, який роздає Nginx. `.env` в образ не потрапляє (`.dockerignore`).
@@ -136,6 +139,14 @@ celery -A app.workers.celery_app beat -l info
 ## Медіа
 
 `PUT /media/{id}` пише файл у том (`MEDIA_ROOT`, у контейнері `/app/media`) під ключем `<kind>/<id>-<random>.<ext>`; URL — `MEDIA_URL_PREFIX` + ключ. Зображення зберігаються як WebP (≤ 1280 px, без EXIF/GPS), тож `mime_type` зображення зазвичай `image/webp`. Однаковий вміст зберігається один раз: кілька записів можуть посилатися на один файл.
+
+Субтитри до відео не обов'язкові: урок без них публікується, а `LessonOut.warnings` містить попередження `video_subtitles` (`module_id`, `card_id`, `media_asset_id`).
+
+**Стиснення відео сервером.** Браузер вчителя зазвичай стискає відео сам (WebCodecs, MP4 H.264 ≤ 720p, ≤ 30 МБ). Браузер без WebCodecs шле оригінал: `PUT /media/{id}?kind=video_source` (`video/mp4`, `video/webm`, `video/quicktime`, `video/ogg`, `image/gif`; ≤ `MEDIA_MAX_VIDEO_SOURCE_BYTES`, 300 МБ, потоком у `video_source/…`). Запис — `kind: video` з `processing_status: processing`; Celery-задача `media.process_video` (черга `default`, `app/services/video.py`) запускає ffmpeg (`FFMPEG_PATH`; у Docker-образі встановлено): H.264 main ≤ 720p (пропорції, парні сторони), CRF 28 / maxrate 1,2 Мбіт/с, AAC 96 кбіт/с, `+faststart`, без метаданих. Успіх — `ready`, новий ключ `video/…mp4`, розмір, sha256, тривалість, оригінал видаляється. Результат > `MEDIA_MAX_VIDEO_BYTES` — `failed` з `processing_error: too_large` (також `invalid_video`, `timeout`, `source_missing`). Задача ідемпотентна. Урок із відео не в стані `ready` не публікується (`video_processing`, `video_failed`), а такі відео не рахуються в розмір уроку.
+
+**Імпорт з Wikimedia Commons.** `POST /media/import/commons` `{"id", "url"}` (сторінка файла, `upload.wikimedia.org` або `File:Назва`) — `app/services/commons.py`. Лише суспільне надбання, CC0, CC BY, CC BY-SA (інакше 422 `LICENSE_NOT_ALLOWED`); підпис («Автор: … · ліцензія · Wikimedia Commons») — у `attribution`, сторінка — `source_url`, обидва є в маніфесті пакета. Зображення (і SVG/TIFF як мініатюра) — мініатюра 1280 px через звичайний шлях зображень; відео й GIF — через стиснення сервером. Запити лише на `https://*.wikimedia.org` (кожен редирект перевіряється), User-Agent — `COMMONS_USER_AGENT` без контактів людей, ліміт `RATE_LIMIT_COMMONS_IMPORT` на вчителя.
+
+**Nginx.** Тіло `PUT /media/{id}` (оригінал відео до 300 МБ) має пройти проксі: у `location /api/` потрібні `client_max_body_size 300m;` (за замовчуванням Nginx — 1 МБ) і бажано `proxy_request_buffering off;` та довший `proxy_read_timeout`.
 
 **Для DevOps (Nginx).** URL медіа незмінні: кожен файл має унікальний ключ і ніколи не перезаписується (нова версія — новий ключ). Тому `location /media/` можна кешувати назавжди (`immutable`) і обов'язково лишити Range-запити (докачування після обриву мережі; у Nginx для статики вони ввімкнені за замовчуванням, `max_ranges` не обмежувати). Готовий блок (шлях `alias` — куди в контейнер Nginx змонтовано той самий том):
 
@@ -150,6 +161,19 @@ location /media/ {
     autoindex off;
 }
 ```
+
+## ШІ-репетитор (AI-сервіс)
+
+AI-сервіс — окремий сервіс Романа (контракт у гілці `feature/ai-service`: `contracts/openapi.yaml`, `docs/backend-quickstart.md`; наш бік — `docs/ai-contract.md`). Налаштування в `.env`:
+
+- `AI_SERVICE_URL` — адреса без `/` у кінці (дає AI-розробник); порожньо — репетитор вимкнений: `POST /tutor/ask` відповідає `503 AI_UNAVAILABLE`, пояснення для пакетів не генеруються.
+- `AI_INTERNAL_KEY` — спільний секрет (заголовок `X-Internal-Key`); не логується. Невірний ключ — `ERROR` у лозі й 503 учню.
+- `AI_TIMEOUT_S` (30), `AI_IMAGE_TIMEOUT_S` (45) — таймаути; один повтор лише на помилку з'єднання.
+- `TUTOR_MAX_IMAGE_BYTES` (4 МБ) — фото зошита (JPEG/PNG); тіло `POST /tutor/ask` має відповідно більший ліміт, ніж `MAX_REQUEST_BODY_BYTES`.
+- `TUTOR_EXPLANATIONS_INTERVAL_S` (3600), `RETENTION_TUTOR_CONVERSATION_DAYS` (30), `RETENTION_TUTOR_EXPLANATION_DAYS` (90).
+- `TUTOR_PROMPT_VERSION` (`1`) — входить у ключ кешу пояснень: зміна промпту → пояснення генеруються заново, старі прибирає `retention.purge`.
+
+У тестах AI-сервіс підміняє `httpx.MockTransport` (`tests/test_tutor.py`), мережевих викликів немає.
 
 ## Web Push (VAPID)
 
@@ -175,7 +199,7 @@ python -m app.cli seed
 
 - Школа в Києві (`region_code` 31), класи **5-А** (код `KYIV5A26`) і **7-Б** (`KYIV7B26`), по 12 учнів, PIN усіх учнів `1234` (вхід: код класу + ім'я й прізвище з `app/seed/content.py`, наприклад «Марія Бондаренко» в 5-А).
 - Дорослі: `demo.admin@example.com`, `demo.teacher5a@example.com`, `demo.teacher7b@example.com`, `demo.parent1..4@example.com` (батьки Марії Бондаренко, Івана Петренка — 5-А; Олександра Гончаренка, Михайла Бойка — 7-Б). Пароль спільний: зі змінної `SEED_PASSWORD` (≥ 8 символів, застосовується до всіх, у кого він інший, з відкликанням токенів) або згенерований і надрукований один раз при створенні акаунтів; у репозиторії його немає. Повторний запуск без `SEED_PASSWORD` паролі не змінює.
-- Предмети, розклад Пн–Пт (5–6 уроків з 08:30), 15 опублікованих уроків за модельними програмами НУШ (8 для 5 класу, 7 для 7 класу; укриття + основна частина, 2–3 модулі, тест), із них 4 тести з вікном (24/48 год), решта тренувальні. Уроки призначені на поточний і наступний тиждень, пакети «Рюкзака» обох класів перезбираються на 7 днів.
+- Предмети, розклад Пн–Пт (5–6 уроків з 08:30), 15 опублікованих уроків за модельними програмами НУШ (8 для 5 класу, 7 для 7 класу; укриття + основна частина, 2–4 модулі, тест), із них 4 тести з вікном (24/48 год), решта тренувальні. Доповнення уроків — `app/seed/lessons_extra.json` (нові модулі, картки з медіа й підписами, пояснення до питань, питання `text`/`match`); 31 медіафайл (~4,7 МБ) — `app/seed/media/`, автори й ліцензії — `app/seed/media/CREDITS.md` і `MEDIA` у `content.py` (власні схеми — ShelterED team, CC BY 4.0). Медіа завантажуються звичайним шляхом (`services/media.upload`, WebP) у сховище `MEDIA_ROOT` від імені вчителя класу, з `attribution`; файл, якого не стало у сховищі, записується знову. Уроки призначені на поточний і наступний тиждень, пакети «Рюкзака» обох класів перезбираються на 7 днів.
 - Закрита тренувальна тривога 5-А за попередній навчальний день і перекличка з 7 відмітками. Відповідей «Як ти зараз?» немає.
 
 ## Тести
