@@ -21,14 +21,19 @@ from app.workers.celery_app import celery_app
 logger = logging.getLogger(__name__)
 
 FLUSH_BATCH = 100
+# Запасна перевірка БД без позначки: позначку не вдається поставити саме тоді, коли Redis
+# лежить (через це задача й потрапила в outbox), а перестворений Redis її втрачає.
+OUTBOX_CHECKED_KEY = "outbox:checked"
+OUTBOX_RECHECK_S = 600
 
 
 def _pending() -> bool:
-    """Чи є позначка «в outbox щось є». Redis недоступний — так (перевіряємо БД)."""
+    """Чи треба йти в БД: є позначка або давно не перевіряли. Redis недоступний — так."""
     from app.workers.redis_client import redis_client
 
     try:
-        return bool(redis_client().exists(celery_module.OUTBOX_PENDING_KEY))
+        r = redis_client()
+        return bool(r.exists(celery_module.OUTBOX_PENDING_KEY)) or not r.exists(OUTBOX_CHECKED_KEY)
     except Exception:
         return True
 
@@ -40,28 +45,34 @@ async def _flush(batch_size: int = FLUSH_BATCH) -> int:
     _clear_pending()
     sent = 0
     left = True
-    async with standalone_session() as session:
-        rows = list(
-            await session.scalars(
-                select(TaskOutbox)
-                .where(TaskOutbox.sent_at.is_(None))
-                .order_by(TaskOutbox.created_at)
-                .limit(batch_size)
-                .with_for_update(skip_locked=True)
+    try:
+        async with standalone_session() as session:
+            rows = list(
+                await session.scalars(
+                    select(TaskOutbox)
+                    .where(TaskOutbox.sent_at.is_(None))
+                    .order_by(TaskOutbox.created_at)
+                    .limit(batch_size)
+                    .with_for_update(skip_locked=True)
+                )
             )
-        )
-        for row in rows:
-            try:
-                celery_module._send(row.task_name, row.args, row.queue, {})
-            except Exception:
-                row.attempts += 1
-                logger.exception("Outbox task %s still cannot be published", row.task_name)
-                break
-            row.sent_at = dt.datetime.now(dt.UTC)
-            sent += 1
-        else:
-            left = len(rows) == batch_size
-        await session.commit()
+            for row in rows:
+                try:
+                    celery_module._send(row.task_name, row.args, row.queue, {})
+                except Exception:
+                    row.attempts += 1
+                    logger.exception("Outbox task %s still cannot be published", row.task_name)
+                    break
+                row.sent_at = dt.datetime.now(dt.UTC)
+                sent += 1
+            else:
+                left = len(rows) == batch_size
+            await session.commit()
+    except Exception:
+        # БД недоступна: позначку повертаємо, наступний запуск спробує знову.
+        celery_module.mark_outbox_pending()
+        raise
+    _mark_checked()
     if left:
         # Помилка брокера чи повна пачка: лишилось що публікувати — наступний запуск добере.
         celery_module.mark_outbox_pending()
@@ -75,6 +86,16 @@ def _clear_pending() -> None:
         redis_client().delete(celery_module.OUTBOX_PENDING_KEY)
     except Exception:
         logger.warning("Cannot clear outbox pending mark in Redis")
+
+
+def _mark_checked() -> None:
+    """БД щойно перевірена: наступна запасна перевірка — через `OUTBOX_RECHECK_S`."""
+    from app.workers.redis_client import redis_client
+
+    try:
+        redis_client().set(OUTBOX_CHECKED_KEY, "1", ex=OUTBOX_RECHECK_S)
+    except Exception:
+        logger.warning("Cannot set outbox checked mark in Redis")
 
 
 @celery_app.task(name="outbox.flush")
