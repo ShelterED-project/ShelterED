@@ -28,7 +28,19 @@ function Marker({ state }: { state: State }) {
 
 type Item = { step: LessonStep; label: string; note: string }
 
-function Group({ title, items, currentId, divided }: { title: string; items: Item[]; currentId?: string; divided: boolean }) {
+function Group({
+  title,
+  items,
+  currentId,
+  divided,
+  onOpen,
+}: {
+  title: string
+  items: Item[]
+  currentId?: string
+  divided: boolean
+  onOpen: (stepId: string) => void
+}) {
   return (
     <div className={`flex flex-col gap-1 ${divided ? 'border-t border-line-soft pt-3' : ''}`}>
       <h3 className="text-xs leading-4 font-semibold tracking-[0.96px] text-accent uppercase">{title}</h3>
@@ -36,16 +48,22 @@ function Group({ title, items, currentId, divided }: { title: string; items: Ite
         {items.map(({ step, label, note }) => {
           const state: State = step.done ? 'done' : step.id === currentId ? 'current' : 'todo'
           return (
-            <li key={step.id} aria-current={state === 'current' ? 'step' : undefined} className="flex items-center gap-3 py-2.5">
-              <Marker state={state} />
-              <div className="flex min-w-0 flex-col">
-                <span
-                  className={`text-sm leading-5 ${state === 'current' ? 'font-semibold text-parchment' : state === 'done' ? 'text-parchment' : 'text-dim'}`}
-                >
-                  {label}
-                </span>
-                <span className="text-[11px] leading-[16.5px] text-dim">{note}</span>
-              </div>
+            <li key={step.id} aria-current={state === 'current' ? 'step' : undefined}>
+              <button
+                type="button"
+                onClick={() => onOpen(step.id)}
+                className="flex min-h-14 w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+              >
+                <Marker state={state} />
+                <div className="flex min-w-0 flex-col">
+                  <span
+                    className={`text-sm leading-5 ${state === 'current' ? 'font-semibold text-parchment' : state === 'done' ? 'text-parchment' : 'text-dim'}`}
+                  >
+                    {label}
+                  </span>
+                  <span className="text-[11px] leading-[16.5px] text-dim">{note}</span>
+                </div>
+              </button>
             </li>
           )
         })}
@@ -56,7 +74,7 @@ function Group({ title, items, currentId, divided }: { title: string; items: Ite
 
 /** План уроку: модулі укриттєвої й основної частини та тести, з позначкою пройденого. */
 export function LessonOutline() {
-  const { lesson, steps, currentStep } = useShelterLesson()
+  const { lesson, steps, currentStep, openReview } = useShelterLesson()
   if (!lesson || steps.length === 0) return null
 
   const shelter: Item[] = []
@@ -83,9 +101,10 @@ export function LessonOutline() {
         {lesson.lesson.title}
       </h2>
       <div className="flex flex-col gap-3">
-        {shelter.length > 0 && <Group title={texts.outline.shelter} items={shelter} currentId={currentStep?.id} divided={false} />}
+        <p className="text-xs leading-4 text-dim">{texts.reviewHint}</p>
+        {shelter.length > 0 && <Group title={texts.outline.shelter} items={shelter} currentId={currentStep?.id} divided={false} onOpen={openReview} />}
         {main.length > 0 && (
-          <Group title={texts.outline.main} items={main} currentId={currentStep?.id} divided={shelter.length > 0} />
+          <Group title={texts.outline.main} items={main} currentId={currentStep?.id} divided={shelter.length > 0} onOpen={openReview} />
         )}
       </div>
     </section>

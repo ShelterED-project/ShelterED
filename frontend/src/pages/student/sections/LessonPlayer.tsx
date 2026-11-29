@@ -18,7 +18,10 @@ import TestResults from '@/pages/shelter/sections/TestResults'
 import TestReviewTask from '@/pages/shelter/sections/TestReviewTask'
 import TestTask from '@/pages/shelter/sections/TestTask'
 import { task } from '@/pages/shelter/content'
-import type { PackModule } from '@/shared/db/packTypes'
+import { isAnswered } from '@/features/lessons/grading'
+import QuestionInput from '@/features/lessons/QuestionInput'
+import type { PackModule, PackTest } from '@/shared/db/packTypes'
+import type { TestAnswers } from '@/shared/db/types'
 import { lessonPage as texts, navRoutes } from '../content'
 
 const buttonBase =
@@ -48,6 +51,7 @@ function ModulePlayer({
   number,
   nextStep,
   intro,
+  onExit,
 }: {
   userId: string
   lessonId: string
@@ -57,6 +61,8 @@ function ModulePlayer({
   nextStep: LessonStep | null
   /** Вступ вчителя до уроку над першою карткою; порожній, коли урок уже почато */
   intro: string
+  /** Повторний перегляд: на останній картці просто виходимо, прогрес не пишемо */
+  onExit?: () => void
 }) {
   const cards = [...module.cards].sort((a, b) => a.position - b.position)
   const [index, setIndex] = useState(0)
@@ -69,6 +75,10 @@ function ModulePlayer({
   const advance = async () => {
     if (!isLast) {
       setIndex(index + 1)
+      return
+    }
+    if (onExit) {
+      onExit()
       return
     }
     // Модуль пройдено: подія module_progress і локальний прогрес в одній транзакції.
@@ -129,6 +139,12 @@ function ModulePlayer({
         )}
       </article>
 
+      {onExit && (
+        <p role="status" className="text-sm text-muted">
+          {texts.reviewNote}
+        </p>
+      )}
+
       <TutorChat lessonId={lessonId} moduleId={module.id} cardId={card?.id} />
 
       {nextCard ? (
@@ -156,7 +172,7 @@ function ModulePlayer({
           </Link>
         )}
         <button type="button" onClick={() => void advance()} disabled={saving} className={primaryButton}>
-          {texts.next}
+          {onExit && isLast ? texts.reviewDone : texts.next}
           <img src={iconArrowRight} alt="" width={20} height={20} />
         </button>
       </div>
@@ -164,15 +180,86 @@ function ModulePlayer({
   )
 }
 
+/** Повторний перегляд тесту: питання без збереження, подію test_attempt не створюємо. */
+function ReviewTest({ test, onExit }: { test: PackTest; onExit: () => void }) {
+  const questions = [...test.questions].sort((a, b) => a.position - b.position)
+  const [index, setIndex] = useState(0)
+  const [answers, setAnswers] = useState<TestAnswers>({})
+  const [done, setDone] = useState(false)
+
+  // Тренувальний тест (з ключем) показує розбір; оцінюваний ключа не має, тож просто виходимо.
+  const hasKey = test.questions.every((q) => q.answer_key != null)
+  if (done && hasKey) return <TestReviewTask test={test} answers={answers} onContinue={onExit} />
+
+  const question = questions[index]
+  if (!question) return <TaskFrame title={test.title} />
+  const answered = isAnswered(question, answers[question.id])
+  const isLast = index >= questions.length - 1
+
+  const next = () => {
+    if (!answered) return
+    if (!isLast) setIndex(index + 1)
+    else if (hasKey) setDone(true)
+    else onExit()
+  }
+
+  return (
+    <TaskFrame meta={task.testMeta(index + 1, questions.length)} title={question.prompt}>
+      <QuestionInput
+        key={question.id}
+        question={question}
+        answer={answers[question.id]}
+        onChange={(value) => setAnswers({ ...answers, [question.id]: value })}
+        onSubmit={next}
+      />
+      <p role="status" className="text-sm text-muted">
+        {texts.reviewNote}
+      </p>
+      <div className="flex flex-col-reverse gap-3 pt-[9px] md:flex-row md:justify-end">
+        {index > 0 ? (
+          <button type="button" onClick={() => setIndex(index - 1)} className={outlineButton}>
+            {task.back}
+          </button>
+        ) : (
+          <button type="button" onClick={onExit} className={outlineButton}>
+            {texts.reviewDone}
+          </button>
+        )}
+        <button type="button" onClick={next} disabled={!answered} className={primaryButton}>
+          {isLast ? texts.reviewDone : task.next}
+        </button>
+      </div>
+    </TaskFrame>
+  )
+}
+
 /** Головна колонка уроку: поточний модуль картками або тест; після всіх кроків — результати. */
 export default function LessonPlayer() {
-  const { lesson, steps, currentStep, records } = useShelterLesson()
+  const { lesson, steps, currentStep, records, reviewStep, closeReview } = useShelterLesson()
   const userId = useAppSelector((s) => s.auth.session?.user.id)
   const [finished, setFinished] = useState<FinishedTest | null>(null)
 
   if (!lesson || !userId) return <TaskFrame title={task.empty} />
   if (finished && finished.lessonId === lesson.lesson.id) {
     return <TestReviewTask test={finished.test} answers={finished.answers} onContinue={() => setFinished(null)} />
+  }
+  if (reviewStep) {
+    if (reviewStep.kind === 'test') {
+      return <ReviewTest key={reviewStep.id} test={reviewStep.test} onExit={closeReview} />
+    }
+    const moduleSteps = steps.filter((step) => step.kind === 'module')
+    return (
+      <ModulePlayer
+        key={reviewStep.id}
+        userId={userId}
+        lessonId={lesson.lesson.id}
+        module={reviewStep.module}
+        number={moduleSteps.indexOf(reviewStep) + 1}
+        nextStep={null}
+        intro=""
+        onExit={closeReview}
+      />
+    )
   }
   if (!currentStep) {
     return (
