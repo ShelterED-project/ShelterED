@@ -1,22 +1,30 @@
 import { useNavigate } from 'react-router'
+import { previousPath } from '@/shared/lib/navHistory'
 
 type Props = {
   /** Куди йти, якщо назад нікуди (сторінку відкрили за посиланням чи з закладки) */
   fallback?: string
   label?: string
   className?: string
+  /**
+   * Куди можна повернутися кроком назад; інакше — на fallback. Сторінки входу не ведуть назад
+   * у кабінет: після виходу охорона маршруту одразу перекинула б знову на вхід.
+   */
+  backTo?: (path: string) => boolean
 }
 
 /**
  * Стрілка «Назад»: на попередню сторінку застосунку, а якщо її немає — на fallback.
  * React Router зберігає номер запису історії в history.state.idx (0 — перша сторінка сеансу).
  */
-export default function BackButton({ fallback = '/', label = 'Назад', className = '' }: Props) {
+export default function BackButton({ fallback = '/', label = 'Назад', className = '', backTo }: Props) {
   const navigate = useNavigate()
 
   function goBack() {
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
-    if (idx > 0) void navigate(-1)
+    const prev = previousPath()
+    const allowed = !backTo || (prev !== undefined && backTo(prev))
+    if (idx > 0 && allowed) void navigate(-1)
     else void navigate(fallback)
   }
 

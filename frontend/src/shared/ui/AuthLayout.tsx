@@ -5,6 +5,9 @@ import mole from '@/assets/landing/mole.svg'
 import BackButton from './BackButton'
 import Brand from './Brand'
 
+/** Публічні сторінки: на них «Назад» зі входу веде кроком в історії. */
+const PUBLIC_PATHS = new Set(['/', '/login', '/register'])
+
 type Props = {
   bubble: string
   children: ReactNode
@@ -38,7 +41,7 @@ export default function AuthLayout({ bubble, children }: Props) {
 
       <main className="flex flex-1 items-center justify-center px-5 py-8 md:px-8 lg:p-16">
         <div className="w-full max-w-[460px]">
-          <BackButton className="-ml-1 mb-4" />
+          <BackButton className="-ml-1 mb-4" backTo={(path) => PUBLIC_PATHS.has(path)} />
           {children}
         </div>
       </main>
