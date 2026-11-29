@@ -45,7 +45,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthLayout bubble="Дані дітей — мінімум і тільки за ролями. Обіцяю!">
+    <AuthLayout bubble="Привіт! Я Кріт із ліхтариком. Введи код класу — і вирушаймо маршрутом знань!">
       <p className="text-xs font-bold tracking-[2px] text-accent uppercase">Для учнів</p>
       <h1 className="mt-2 font-heading text-[26px] leading-[1.25] text-parchment lg:text-[32px]">
         Увійти за кодом класу
