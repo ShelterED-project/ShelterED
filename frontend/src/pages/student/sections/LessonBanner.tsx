@@ -1,6 +1,6 @@
 import iconLantern from '@/assets/student/banner-lantern.svg'
 import { Link, useNavigate } from 'react-router'
-import { pickCurrentLesson, useTodayPack } from '@/features/packs/usePacks'
+import { lessonTime, pickCurrentLesson, useTodayPack } from '@/features/packs/usePacks'
 import { pluralUk } from '@/shared/lib/plural'
 import { lessonBanner, navRoutes } from '../content'
 import BackpackLine from './BackpackLine'
@@ -24,7 +24,13 @@ export default function LessonBanner() {
   const title =
     current?.lesson.title ?? (allDone ? lessonBanner.allDoneTitle : lessons ? lessonBanner.none : lessonBanner.noPack)
   const text = current
-    ? `${current.startsAt}–${current.endsAt} · ${current.lesson.modules.length} ${pluralUk(current.lesson.modules.length, ['модуль', 'модулі', 'модулів'])} · ${current.minutes} хв`
+    ? [
+        lessonTime(current),
+        `${current.lesson.modules.length} ${pluralUk(current.lesson.modules.length, ['модуль', 'модулі', 'модулів'])}`,
+        `${current.minutes} хв`,
+      ]
+        .filter(Boolean)
+        .join(' · ')
     : allDone
       ? lessonBanner.allDoneText(lessons.length, pluralUk(lessons.length, ['урок', 'уроки', 'уроків']))
       : lessons

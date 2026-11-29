@@ -1,6 +1,7 @@
 import { useShelterLesson } from '@/features/lessons/useShelterLesson'
 import { pluralUk } from '@/shared/lib/plural'
 import { next } from '../content'
+import { lessonTime } from '@/features/packs/usePacks'
 
 export default function NextOffline() {
   const { lessons, lesson, select } = useShelterLesson()
@@ -27,7 +28,7 @@ export default function NextOffline() {
               className="flex w-full flex-col gap-1 rounded-2xl border border-line bg-surface-2/50 p-4 text-left hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
             >
               <span className="text-xs leading-4 text-dim">
-                {item.startsAt}–{item.endsAt}
+                {lessonTime(item)}
               </span>
               <span className="text-[15px] leading-[22.5px] font-semibold text-parchment">{item.lesson.title}</span>
               <span className="pt-1 text-xs leading-4 text-dim">
