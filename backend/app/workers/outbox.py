@@ -21,14 +21,19 @@ from app.workers.celery_app import celery_app
 logger = logging.getLogger(__name__)
 
 FLUSH_BATCH = 100
+# Запасна перевірка БД без позначки: позначку не вдається поставити саме тоді, коли Redis
+# лежить (через це задача й потрапила в outbox), а перестворений Redis її втрачає.
+OUTBOX_CHECKED_KEY = "outbox:checked"
+OUTBOX_RECHECK_S = 600
 
 
 def _pending() -> bool:
-    """Чи є позначка «в outbox щось є». Redis недоступний — так (перевіряємо БД)."""
+    """Чи треба йти в БД: є позначка або давно не перевіряли. Redis недоступний — так."""
     from app.workers.redis_client import redis_client
 
     try:
-        return bool(redis_client().exists(celery_module.OUTBOX_PENDING_KEY))
+        r = redis_client()
+        return bool(r.exists(celery_module.OUTBOX_PENDING_KEY)) or not r.exists(OUTBOX_CHECKED_KEY)
     except Exception:
         return True
 
@@ -72,7 +77,9 @@ def _clear_pending() -> None:
     from app.workers.redis_client import redis_client
 
     try:
-        redis_client().delete(celery_module.OUTBOX_PENDING_KEY)
+        r = redis_client()
+        r.delete(celery_module.OUTBOX_PENDING_KEY)
+        r.set(OUTBOX_CHECKED_KEY, "1", ex=OUTBOX_RECHECK_S)
     except Exception:
         logger.warning("Cannot clear outbox pending mark in Redis")
 

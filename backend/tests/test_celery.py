@@ -146,3 +146,27 @@ def test_outbox_flush_skips_db_without_pending_mark(monkeypatch):
 
     monkeypatch.setattr(outbox, "standalone_session", boom)
     assert asyncio.run(outbox._flush()) == 0
+
+
+def test_outbox_pending_rechecks_db_when_checked_mark_missing(monkeypatch):
+    """Позначка втрачена (Redis лежав чи перестворений) — flush однаково періодично перевіряє БД."""
+    from app.workers import outbox, redis_client
+
+    keys: set[str] = set()
+
+    class FakeRedis:
+        def exists(self, key):
+            return key in keys
+
+        def delete(self, key):
+            keys.discard(key)
+
+        def set(self, key, value, ex=None):
+            keys.add(key)
+
+    monkeypatch.setattr(redis_client, "redis_client", lambda: FakeRedis())
+    assert outbox._pending() is True  # ще не перевіряли
+    outbox._clear_pending()
+    assert outbox._pending() is False  # перевірили нещодавно, позначки немає
+    keys.add(outbox.celery_module.OUTBOX_PENDING_KEY)
+    assert outbox._pending() is True
