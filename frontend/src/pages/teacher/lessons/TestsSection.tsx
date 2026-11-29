@@ -19,6 +19,7 @@ import SortControls from './SortControls'
 import { addButton, card, field, iconButton, inlineField, secondaryButton } from './styles'
 import { useAutosave } from './useAutosave'
 import { useSortable } from './useSortable'
+import { useConfirm } from '@/shared/ui/useConfirm'
 
 const WINDOWS = [24, 48, 72] as const
 
@@ -34,6 +35,7 @@ function ErrorText({ error }: { error: string | null }) {
 function TestItem({ lessonId, test, readOnly, fresh }: { lessonId: string; test: TestOut; readOnly: boolean; fresh: boolean }) {
   const t = editor.tests
   const [update] = useUpdateTestMutation()
+  const [confirm, dialog] = useConfirm()
   const [remove] = useDeleteTestMutation()
   const [reorder] = useReorderQuestionsMutation()
   const [error, setError] = useState<string | null>(null)
@@ -76,7 +78,7 @@ function TestItem({ lessonId, test, readOnly, fresh }: { lessonId: string; test:
   const addQuestion = () => setDrafts((prev) => [...prev, generateId()])
 
   const del = async () => {
-    if (test.questions.length > 0 && !window.confirm(t.confirmDelete(test.questions.length))) return
+    if (test.questions.length > 0 && !(await confirm(t.confirmDelete(test.questions.length)))) return
     setDeleting(true)
     try {
       await tracked(`test-del:${test.id}`, () => remove({ lessonId, id: test.id }).unwrap())
@@ -163,6 +165,7 @@ function TestItem({ lessonId, test, readOnly, fresh }: { lessonId: string; test:
           + {editor.questions.add}
         </button>
       )}
+      {dialog}
     </div>
   )
 }
