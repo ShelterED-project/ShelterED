@@ -37,6 +37,14 @@ function hhmm(time: string | null): string {
   return time ? time.slice(0, 5) : '—'
 }
 
+/** «08:30–09:15»; лише початок — «з 08:30»; без часу (додатковий урок) — null, а не «—–—». */
+export function lessonTime(lesson: Pick<TodayLesson, 'startsAt' | 'endsAt'>): string | null {
+  const start = lesson.startsAt === '—' ? null : lesson.startsAt
+  const end = lesson.endsAt === '—' ? null : lesson.endsAt
+  if (start && end) return `${start}–${end}`
+  return start ? `з ${start}` : null
+}
+
 function statusAt(item: ScheduleItem, now: number): LessonStatus {
   const start = item.starts_at_utc ? Date.parse(item.starts_at_utc) : Infinity
   const end = item.ends_at_utc ? Date.parse(item.ends_at_utc) : Infinity

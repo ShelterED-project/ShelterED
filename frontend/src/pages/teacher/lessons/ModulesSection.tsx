@@ -24,6 +24,7 @@ import { isCommonsUrl, useModuleImport } from './useModuleImport'
 import type { ImportItem } from './useModuleImport'
 import { useAutosave } from './useAutosave'
 import { useSortable } from './useSortable'
+import { useConfirm } from '@/shared/ui/useConfirm'
 
 const MINUTES = Array.from({ length: 10 }, (_, i) => i + 1)
 
@@ -178,6 +179,7 @@ function ModuleItem({
 }) {
   const t = editor.modules
   const lessonId = lesson.id
+  const [confirm, dialog] = useConfirm()
   const [update] = useUpdateModuleMutation()
   const [remove] = useDeleteModuleMutation()
   const [reorder] = useReorderCardsMutation()
@@ -219,7 +221,7 @@ function ModuleItem({
   const byId = new Map(cards.map((c) => [c.id, c]))
 
   const del = async () => {
-    if (module.cards.length > 0 && !window.confirm(t.confirmDelete(module.cards.length))) return
+    if (module.cards.length > 0 && !(await confirm(t.confirmDelete(module.cards.length)))) return
     setDeleting(true)
     try {
       await tracked(`module-del:${module.id}`, () => remove({ lessonId, id: module.id }).unwrap())
@@ -340,6 +342,7 @@ function ModuleItem({
           <p className="hidden text-center text-xs text-dim md:block">{editor.cards.drop}</p>
         </>
       )}
+      {dialog}
     </div>
   )
 }

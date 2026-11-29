@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 
 type Props = {
   message: string
@@ -25,7 +26,8 @@ export default function ConfirmDialog({ message, confirmLabel = 'Підтвер�
     }
   }, [onCancel])
 
-  return (
+  // Портал у body: вікно поверх усього, навіть якщо його викликали з картки з transform чи overflow.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onCancel}>
       <div
         role="dialog"
@@ -53,6 +55,7 @@ export default function ConfirmDialog({ message, confirmLabel = 'Підтвер�
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
