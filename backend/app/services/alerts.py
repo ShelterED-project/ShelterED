@@ -31,6 +31,7 @@ from app.schemas.alerts import ManualAlertCreate
 from app.services import auth as auth_service
 from app.services import school as school_service
 from app.services.alert_provider import (
+    ActiveAlerts,
     AlertProvider,
     AlertProviderError,
     AlertsInUaProvider,
@@ -474,8 +475,57 @@ async def source_available(
     last = await session.scalar(
         select(AlertSource.last_success_at).where(AlertSource.name == SOURCE_NAME)
     )
+    # Опитування без змін у БД не пише (Neon засинає) — свіжий успіх лежить у Redis.
+    cached = cached_source_success()
+    if cached is not None and (last is None or cached > last):
+        last = cached
     now = now or _now()
     return last is not None and now - last <= dt.timedelta(seconds=settings.alerts_source_stale_s)
+
+
+# ---------- опитування без зайвих звернень до БД ----------
+
+# Відбиток тривог, що стосуються наших шкіл, після останнього повного проходу; локації шкіл;
+# час останнього успішного опитування. Повний прохід (БД) — коли відбиток змінився або
+# ключі зникли (TTL — запасна перевірка, напр. нова школа чи змінена локація).
+POLL_FP_KEY = "alerts:poll:fp"
+POLL_LOCATIONS_KEY = "alerts:poll:locations"
+SOURCE_SUCCESS_KEY = "alerts:source:last_success"
+POLL_FULL_PASS_S = 3600
+
+
+def cached_source_success() -> dt.datetime | None:
+    from app.workers.redis_client import redis_client
+
+    try:
+        raw = redis_client().get(SOURCE_SUCCESS_KEY)
+        return dt.datetime.fromisoformat(raw.decode()) if raw else None
+    except Exception:
+        return None
+
+
+async def school_locations(session: AsyncSession) -> dict[str, list[Any]]:
+    """Регіони й точні локації всіх шкіл — для відбитка без запиту до БД."""
+    rows = await session.execute(select(School.region_code, *_PRECISE_COLUMNS.values()))
+    regions: set[str] = set()
+    precise: set[tuple[str, str]] = set()
+    for region_code, *uids in rows:
+        regions.add(region_code)
+        precise |= {(t, uid) for t, uid in zip(_PRECISE_COLUMNS, uids, strict=True) if uid}
+    return {"regions": sorted(regions), "precise": sorted([list(x) for x in precise])}
+
+
+def relevant_fingerprint(response: ActiveAlerts, locations: dict[str, list[Any]]) -> str:
+    """Відбиток активних тривог, що стосуються хоч однієї школи, + повнота відповіді."""
+    regions = set(locations["regions"])
+    precise = {tuple(x) for x in locations["precise"]}
+    keys = sorted(
+        f"{a.location_type}:{a.location_uid}:{a.external_id}"
+        for a in response.alerts
+        if (a.is_region and a.location_uid in regions)
+        or (not a.is_region and (a.location_type, a.location_uid) in precise)
+    )
+    return f"{int(response.complete)}|" + ",".join(keys)
 
 
 # ---------- автозакриття забутих ручних тривог і перекличок ----------

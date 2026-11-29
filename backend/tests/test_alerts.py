@@ -1129,3 +1129,51 @@ def test_lesson_starts_is_scheduled() -> None:
     assert entry["task"] == "alerts.lesson_starts"
     assert entry["schedule"] == crontab(minute="*", hour="5-16", day_of_week="mon-fri")
     assert "alerts.lesson_starts" in celery_app.tasks
+
+
+class _FakeRedis:
+    def __init__(self) -> None:
+        self.data: dict[str, bytes] = {}
+
+    def get(self, key):
+        return self.data.get(key)
+
+    def set(self, key, value, ex=None):
+        self.data[key] = value.encode() if isinstance(value, str) else value
+
+
+async def test_poll_skips_db_while_relevant_alerts_are_unchanged(
+    db_session, world, enqueued, monkeypatch, enabled_settings
+) -> None:
+    """Ті самі тривоги для наших шкіл — БД не чіпаємо (Neon засинає); змінилися — повний прохід.
+    Тривога в чужому регіоні відбиток не змінює."""
+    from contextlib import asynccontextmanager
+
+    from app.workers import redis_client
+
+    fake = _FakeRedis()
+    monkeypatch.setattr(redis_client, "redis_client", lambda: fake)
+    passes = 0
+
+    @asynccontextmanager
+    async def session():
+        nonlocal passes
+        passes += 1
+        yield db_session
+
+    monkeypatch.setattr(alerts_worker, "standalone_session", session)
+    provider = FakeProvider([api_alert()])
+
+    first = await alerts_worker._poll(provider)
+    assert passes == 1 and first["started"] == 2
+    assert await alerts_worker._poll(provider) == {"skipped": "unchanged"}
+    provider.alerts.append(api_alert("900", region="lviv"))
+    assert await alerts_worker._poll(provider) == {"skipped": "unchanged"}
+    assert passes == 1
+    # Свіжий успіх джерела — з Redis, хоча в БД його не писали.
+    monkeypatch.setattr(service, "cached_source_success", lambda: dt.datetime.now(dt.UTC))
+    assert await service.source_available(db_session, enabled_settings)
+
+    provider.alerts = []  # відбій у Києві
+    result = await alerts_worker._poll(provider)
+    assert passes == 2 and result["ended"] == 2

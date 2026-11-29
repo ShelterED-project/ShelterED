@@ -75,8 +75,31 @@ jobs:
         run: |
           pytest backend/tests/
 
+  # Лінт фронтенду (oxlint). Типи й збірку (tsc -b + vite build) перевіряє Docker-збірка нижче.
+  frontend-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout коду
+        uses: actions/checkout@v4
+
+      - name: Налаштування Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Встановлення залежностей
+        run: npm ci
+
+      - name: Лінтер oxlint
+        run: npm run lint
+
   docker-build-push:
-    needs: backend-checks
+    needs: [backend-checks, frontend-checks]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout коду
