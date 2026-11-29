@@ -167,6 +167,8 @@ def test_outbox_pending_rechecks_db_when_checked_mark_missing(monkeypatch):
     monkeypatch.setattr(redis_client, "redis_client", lambda: FakeRedis())
     assert outbox._pending() is True  # ще не перевіряли
     outbox._clear_pending()
+    assert outbox._pending() is True  # позначку прибрали, але БД ще не перевірена
+    outbox._mark_checked()
     assert outbox._pending() is False  # перевірили нещодавно, позначки немає
     keys.add(outbox.celery_module.OUTBOX_PENDING_KEY)
     assert outbox._pending() is True

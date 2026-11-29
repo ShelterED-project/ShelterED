@@ -45,28 +45,34 @@ async def _flush(batch_size: int = FLUSH_BATCH) -> int:
     _clear_pending()
     sent = 0
     left = True
-    async with standalone_session() as session:
-        rows = list(
-            await session.scalars(
-                select(TaskOutbox)
-                .where(TaskOutbox.sent_at.is_(None))
-                .order_by(TaskOutbox.created_at)
-                .limit(batch_size)
-                .with_for_update(skip_locked=True)
+    try:
+        async with standalone_session() as session:
+            rows = list(
+                await session.scalars(
+                    select(TaskOutbox)
+                    .where(TaskOutbox.sent_at.is_(None))
+                    .order_by(TaskOutbox.created_at)
+                    .limit(batch_size)
+                    .with_for_update(skip_locked=True)
+                )
             )
-        )
-        for row in rows:
-            try:
-                celery_module._send(row.task_name, row.args, row.queue, {})
-            except Exception:
-                row.attempts += 1
-                logger.exception("Outbox task %s still cannot be published", row.task_name)
-                break
-            row.sent_at = dt.datetime.now(dt.UTC)
-            sent += 1
-        else:
-            left = len(rows) == batch_size
-        await session.commit()
+            for row in rows:
+                try:
+                    celery_module._send(row.task_name, row.args, row.queue, {})
+                except Exception:
+                    row.attempts += 1
+                    logger.exception("Outbox task %s still cannot be published", row.task_name)
+                    break
+                row.sent_at = dt.datetime.now(dt.UTC)
+                sent += 1
+            else:
+                left = len(rows) == batch_size
+            await session.commit()
+    except Exception:
+        # БД недоступна: позначку повертаємо, наступний запуск спробує знову.
+        celery_module.mark_outbox_pending()
+        raise
+    _mark_checked()
     if left:
         # Помилка брокера чи повна пачка: лишилось що публікувати — наступний запуск добере.
         celery_module.mark_outbox_pending()
@@ -77,11 +83,19 @@ def _clear_pending() -> None:
     from app.workers.redis_client import redis_client
 
     try:
-        r = redis_client()
-        r.delete(celery_module.OUTBOX_PENDING_KEY)
-        r.set(OUTBOX_CHECKED_KEY, "1", ex=OUTBOX_RECHECK_S)
+        redis_client().delete(celery_module.OUTBOX_PENDING_KEY)
     except Exception:
         logger.warning("Cannot clear outbox pending mark in Redis")
+
+
+def _mark_checked() -> None:
+    """БД щойно перевірена: наступна запасна перевірка — через `OUTBOX_RECHECK_S`."""
+    from app.workers.redis_client import redis_client
+
+    try:
+        redis_client().set(OUTBOX_CHECKED_KEY, "1", ex=OUTBOX_RECHECK_S)
+    except Exception:
+        logger.warning("Cannot set outbox checked mark in Redis")
 
 
 @celery_app.task(name="outbox.flush")
