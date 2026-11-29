@@ -15,7 +15,7 @@ export default function PageHeader({ title, subtitle }: { title: string; subtitl
   const settings = navRoutes.settings ?? '/student/settings'
 
   return (
-    <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-3 border-b border-line-soft bg-oil/95 px-5 backdrop-blur-sm md:px-8 xl:h-20 xl:px-10">
+    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-line-soft bg-oil/95 px-5 backdrop-blur-sm md:px-8 xl:h-20 xl:px-10">
       <div className="md:hidden">
         <Brand size="app" />
       </div>

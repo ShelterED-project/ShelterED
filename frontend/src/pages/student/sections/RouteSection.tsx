@@ -5,7 +5,7 @@ import mole from '@/assets/landing/mole.svg'
 import iconPin from '@/assets/student/pin-sm.svg'
 import { useLessonRoute } from '@/features/student/useLessonRoute'
 import type { RouteLesson } from '@/features/student/useLessonRoute'
-import { route } from '../content'
+import { navRoutes, route } from '../content'
 
 function Marker({ status }: { status: RouteLesson['status'] }) {
   if (status === 'done') {
@@ -135,14 +135,13 @@ export default function RouteSection({ className = '' }: { className?: string })
             {route.go}
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => navigate('/student/calm')}
+        <Link
+          to={`${navRoutes.calm ?? '/student/calm'}#breathing`}
           className="flex h-11 items-center justify-center gap-2 rounded-[10px] border border-line-strong px-5 text-sm font-semibold text-parchment hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
         >
           <img src={iconPin} alt="" width={16} height={16} />
           {route.breatheFirst}
-        </button>
+        </Link>
       </div>
     </section>
   )
