@@ -108,6 +108,284 @@
         "title": "AdminCreateUserRequest",
         "type": "object"
       },
+      "AlertClassRollCall": {
+        "description": "Перекличка класу під час тривоги.",
+        "properties": {
+          "class_id": {
+            "format": "uuid",
+            "title": "Class Id",
+            "type": "string"
+          },
+          "class_name": {
+            "title": "Class Name",
+            "type": "string"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "in_shelter": {
+            "title": "In Shelter",
+            "type": "integer"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "safe": {
+            "title": "Safe",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Учнів у класі зараз",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class_id",
+          "class_name",
+          "opened_at",
+          "closed_at",
+          "in_shelter",
+          "safe",
+          "total"
+        ],
+        "title": "AlertClassRollCall",
+        "type": "object"
+      },
+      "AlertLogEntry": {
+        "description": "Тривога журналу з подробицями: хто оголосив, клас, переклички.",
+        "properties": {
+          "alert_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "air_raid, artillery_shelling, urban_fights, chemical, nuclear (лише api)",
+            "title": "Alert Type"
+          },
+          "class_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Лише для ручної тривоги класу",
+            "title": "Class Id"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Клас ручної тривоги",
+            "title": "Class Name"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Хто оголосив ручну тривогу",
+            "title": "Created By Name"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Відбій; null — тривога триває",
+            "title": "Ended At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_drill": {
+            "title": "Is Drill",
+            "type": "boolean"
+          },
+          "location_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Назва локації від провайдера",
+            "title": "Location Title"
+          },
+          "location_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "oblast / raion / hromada / city (лише source = api)",
+            "title": "Location Type"
+          },
+          "location_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "uid локації alerts.in.ua",
+            "title": "Location Uid"
+          },
+          "region_code": {
+            "title": "Region Code",
+            "type": "string"
+          },
+          "rollcalls": {
+            "items": {
+              "$ref": "#/components/schemas/AlertClassRollCall"
+            },
+            "title": "Rollcalls",
+            "type": "array"
+          },
+          "school_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "School Id"
+          },
+          "source": {
+            "enum": [
+              "api",
+              "manual"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "region_code",
+          "school_id",
+          "class_id",
+          "source",
+          "is_drill",
+          "started_at",
+          "ended_at",
+          "created_by_name",
+          "class_name",
+          "rollcalls"
+        ],
+        "title": "AlertLogEntry",
+        "type": "object"
+      },
+      "AlertLogOut": {
+        "examples": [
+          {
+            "alerts": [
+              {
+                "class_id": "0192f0a0-0000-7000-8000-000000000001",
+                "class_name": "5-А",
+                "created_by_name": "Олена Шевчук",
+                "ended_at": "2026-11-05T09:50:00Z",
+                "id": "0192f0a0-0000-7000-8000-000000000902",
+                "is_drill": true,
+                "region_code": "14",
+                "rollcalls": [
+                  {
+                    "class_id": "0192f0a0-0000-7000-8000-000000000001",
+                    "class_name": "5-А",
+                    "closed_at": "2026-11-05T09:50:00Z",
+                    "in_shelter": 20,
+                    "opened_at": "2026-11-05T09:30:00Z",
+                    "safe": 3,
+                    "total": 25
+                  }
+                ],
+                "school_id": "0192f0a0-0000-7000-8000-0000000000aa",
+                "source": "manual",
+                "started_at": "2026-11-05T09:30:00Z"
+              }
+            ],
+            "source": {
+              "available": true,
+              "enabled": true,
+              "last_attempt_at": "2026-11-05T09:30:00Z",
+              "last_success_at": "2026-11-05T09:31:00Z",
+              "poll_interval_s": 30,
+              "provider": "alerts.in.ua",
+              "raion_uid": "56",
+              "region_code": "14"
+            }
+          }
+        ],
+        "properties": {
+          "alerts": {
+            "description": "Тривоги школи, найновіші першими",
+            "items": {
+              "$ref": "#/components/schemas/AlertLogEntry"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AlertSourceStatus"
+          }
+        },
+        "required": [
+          "source",
+          "alerts"
+        ],
+        "title": "AlertLogOut",
+        "type": "object"
+      },
       "AlertOut": {
         "properties": {
           "alert_type": {
@@ -234,6 +512,128 @@
           "ended_at"
         ],
         "title": "AlertOut",
+        "type": "object"
+      },
+      "AlertSourceStatus": {
+        "description": "Чи працюють автоматичні тривоги для школи: опитування API тривог і локації школи.",
+        "properties": {
+          "available": {
+            "description": "Свіжий успіх опитування (як `source_available`)",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "city_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City Uid"
+          },
+          "enabled": {
+            "description": "Токен API тривог налаштовано: опитування увімкнене",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "hromada_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hromada Uid"
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Остання спроба, записана в БД (без змін у тривогах БД не оновлюється)",
+            "title": "Last Attempt At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Тип помилки останньої невдалої спроби",
+            "title": "Last Error"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Останнє успішне опитування",
+            "title": "Last Success At"
+          },
+          "poll_interval_s": {
+            "title": "Poll Interval S",
+            "type": "integer"
+          },
+          "provider": {
+            "description": "Провайдер тривог",
+            "title": "Provider",
+            "type": "string"
+          },
+          "raion_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raion Uid"
+          },
+          "region_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Область школи (uid alerts.in.ua)",
+            "title": "Region Code"
+          }
+        },
+        "required": [
+          "provider",
+          "enabled",
+          "available",
+          "last_success_at",
+          "last_attempt_at",
+          "last_error",
+          "poll_interval_s",
+          "region_code",
+          "raion_uid",
+          "hromada_uid",
+          "city_uid"
+        ],
+        "title": "AlertSourceStatus",
         "type": "object"
       },
       "AlertStudyItem": {
@@ -7942,6 +8342,158 @@
           }
         ],
         "summary": "Active Alerts",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/alerts/log": {
+      "get": {
+        "description": "Журнал подій тривог для адміністрації школи: чи працюють автоматичні тривоги\n(опитування API, остання помилка, локації школи) і тривоги школи з подробицями — хто\nоголосив ручну, переклички класів (в укритті / в безпеці / усього учнів).\n`from`/`to` — дати за київським часом, включно.",
+        "operationId": "alert_log_alerts_log_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "alerts": [
+                    {
+                      "class_id": "0192f0a0-0000-7000-8000-000000000001",
+                      "class_name": "5-А",
+                      "created_by_name": "Олена Шевчук",
+                      "ended_at": "2026-11-05T09:50:00Z",
+                      "id": "0192f0a0-0000-7000-8000-000000000902",
+                      "is_drill": true,
+                      "region_code": "14",
+                      "rollcalls": [
+                        {
+                          "class_id": "0192f0a0-0000-7000-8000-000000000001",
+                          "class_name": "5-А",
+                          "closed_at": "2026-11-05T09:50:00Z",
+                          "in_shelter": 20,
+                          "opened_at": "2026-11-05T09:30:00Z",
+                          "safe": 3,
+                          "total": 25
+                        }
+                      ],
+                      "school_id": "0192f0a0-0000-7000-8000-0000000000aa",
+                      "source": "manual",
+                      "started_at": "2026-11-05T09:30:00Z"
+                    }
+                  ],
+                  "source": {
+                    "available": true,
+                    "enabled": true,
+                    "last_attempt_at": "2026-11-05T09:30:00Z",
+                    "last_success_at": "2026-11-05T09:31:00Z",
+                    "poll_interval_s": 30,
+                    "provider": "alerts.in.ua",
+                    "raion_uid": "56",
+                    "region_code": "14"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AlertLogOut"
+                }
+              }
+            },
+            "description": "Успішна відповідь"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Недостатньо прав"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Alert Log",
         "tags": [
           "alerts"
         ]

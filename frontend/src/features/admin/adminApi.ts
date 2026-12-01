@@ -34,6 +34,52 @@ export interface SchoolAlertLocations extends AlertLocations {
   region_code: string
 }
 
+/** Чи працюють автоматичні тривоги школи (GET /alerts/log). */
+export interface AlertSourceStatus {
+  provider: string
+  /** Токен API тривог налаштовано: опитування увімкнене */
+  enabled: boolean
+  /** Свіжий успіх опитування */
+  available: boolean
+  last_success_at: string | null
+  last_attempt_at: string | null
+  /** Тип помилки останньої невдалої спроби */
+  last_error: string | null
+  poll_interval_s: number
+  region_code: string | null
+  raion_uid: string | null
+  hromada_uid: string | null
+  city_uid: string | null
+}
+
+/** Перекличка класу під час тривоги */
+export interface AlertClassRollCall {
+  class_id: string
+  class_name: string
+  opened_at: string
+  closed_at: string | null
+  in_shelter: number
+  safe: number
+  /** Учнів у класі зараз */
+  total: number
+}
+
+/** Тривога журналу з подробицями */
+export interface AlertLogEntry extends Alert {
+  location_type?: string | null
+  location_uid?: string | null
+  alert_type?: string | null
+  /** Хто оголосив ручну тривогу */
+  created_by_name: string | null
+  class_name: string | null
+  rollcalls: AlertClassRollCall[]
+}
+
+export interface AlertLog {
+  source: AlertSourceStatus
+  alerts: AlertLogEntry[]
+}
+
 /** Найбільша сторінка /admin/users і /alerts на бекенді. */
 const PAGE_LIMIT = 200
 
@@ -86,6 +132,10 @@ export const adminApi = baseApi.injectEndpoints({
     alertJournal: build.query<Alert[], { from: string; to: string }>({
       query: ({ from, to }) => ({ url: '/alerts', params: { from, to, limit: PAGE_LIMIT } }),
     }),
+    /** Журнал подій тривог: стан джерела тривог і тривоги з перекличками. Дати за Києвом, включно. */
+    alertLog: build.query<AlertLog, { from: string; to: string }>({
+      query: ({ from, to }) => ({ url: '/alerts/log', params: { from, to, limit: PAGE_LIMIT } }),
+    }),
     /**
      * Поточна перекличка всіх класів школи одним запитом-обгорткою: загальношкільного
      * ендпоінта немає (B12.5), тож сумуємо по класах. Клас без звʼязку — просто без даних.
@@ -111,5 +161,6 @@ export const {
   useNewJoinCodeMutation,
   useSetClassTeacherMutation,
   useAlertJournalQuery,
+  useAlertLogQuery,
   useSchoolRollCallsQuery,
 } = adminApi

@@ -80,6 +80,49 @@ export const alarms = {
   csvName: (from: string, to: string) => `alerts_${from}_${to}.csv`,
 }
 
+export const alertSource = {
+  title: 'Автоматичні тривоги',
+  off: 'Вимкнено: токен API тривог не налаштовано. Працює лише ручна кнопка «Тривога».',
+  ok: (time: string) => `Працюють · остання перевірка ${time}`,
+  down: (since: string | null) =>
+    since ? `Не відповідають з ${since}. Працює ручна кнопка «Тривога».` : 'Ще жодного разу не відповіли. Працює ручна кнопка «Тривога».',
+  error: (code: string) => `Остання помилка: ${code}`,
+  interval: (s: number) => `Перевірка кожні ${s} с`,
+  locations: 'Локації школи',
+  region: 'область',
+  raion: 'район',
+  hromada: 'громада',
+  city: 'місто',
+  notSet: '—',
+  settings: 'Змінити в налаштуваннях',
+}
+
+export const alertEvents = {
+  title: 'Журнал подій',
+  subtitle: 'Що відбувалося під час тривог: хто оголосив, де відкривали перекличку, скільки учнів відмітились',
+  empty: 'За цей період подій не було.',
+  startApi: (type: string) => `${type} · з API тривог`,
+  startManual: (drill: boolean) => (drill ? 'Тренувальна тривога' : 'Ручна тривога'),
+  by: (name: string) => `оголосив(-ла) ${name}`,
+  noRollCall: 'уроку не було — перекличку не відкривали',
+  end: 'Відбій',
+  rollOpen: (cls: string) => `Перекличка відкрита · ${cls}`,
+  rollClosed: (cls: string) => `Перекличка закрита · ${cls}`,
+  rollNow: (cls: string) => `Перекличка триває · ${cls}`,
+  marks: (inShelter: number, safe: number, total: number) => {
+    const missing = Math.max(0, total - inShelter - safe)
+    return `в укритті ${inShelter}, у безпеці ${safe}, без відмітки ${missing} з ${total}`
+  },
+  types: {
+    air_raid: 'Повітряна тривога',
+    artillery_shelling: 'Загроза артобстрілу',
+    urban_fights: 'Вуличні бої',
+    chemical: 'Хімічна загроза',
+    nuclear: 'Радіаційна загроза',
+  } as Record<string, string>,
+  unknownType: 'Тривога',
+}
+
 export const classesPage = {
   title: 'Класи',
   subtitle: 'Створення класів, коди для учнів, вчителі й учні',

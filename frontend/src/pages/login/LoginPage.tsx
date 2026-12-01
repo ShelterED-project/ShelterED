@@ -31,7 +31,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout bubble="Привіт! Я Кріт. Увійди — і продовжимо маршрут.">
+    <AuthLayout bubble="Привіт! Я кріт Мамай. Увійди — і продовжимо маршрут.">
       <p className="text-xs font-bold tracking-[2px] text-accent uppercase">Вхід</p>
       <h1 className="mt-2 font-heading text-[36px] leading-[1.15] tracking-[-0.56px] text-parchment md:text-[56px]">
         З поверненням

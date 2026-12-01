@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import mole from "@/assets/landing/mole.svg";
 import { useAppSelector } from "@/app/hooks";
 import { db } from "@/shared/db/db";
 import { generateId } from "@/shared/lib/uuid";
@@ -24,14 +25,38 @@ interface Line {
 }
 
 interface Props {
-  lessonId: string;
-  moduleId: string;
+  /** Без уроку й модуля — окремий чат: вільні питання, контекст бере сервер (клас учня). */
+  lessonId?: string;
+  moduleId?: string;
   cardId?: string;
+  /** Чат на окремій сторінці замість кнопки й вікна поверх уроку */
+  page?: boolean;
 }
+
+/** Ключ розмови окремого чату (не привʼязаний до модуля) */
+const FREE_CHAT = "free";
 
 const bigButton =
   "flex min-h-14 items-center justify-center rounded-[10px] px-5 text-base font-semibold focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:opacity-50";
 const outline = `${bigButton} border border-line-strong text-parchment hover:bg-surface-2`;
+/** Кріт Мамай — обличчя репетитора: аватарка біля його реплік */
+function MoleAvatar({ size = 32 }: { size?: number }) {
+  return (
+    <span
+      className="flex shrink-0 items-center justify-center rounded-full border border-line bg-surface-2"
+      style={{ width: size, height: size }}
+    >
+      <img
+        src={mole}
+        alt=""
+        width={size * 0.75}
+        height={size * 0.75}
+        className="drop-shadow-[0_0_6px_rgba(242,178,92,0.35)]"
+      />
+    </span>
+  );
+}
+
 const primary = `${bigButton} bg-accent font-bold text-oil focus-visible:ring-parchment/60`;
 
 /** Один чат на учня й модуль: id розмови живе в sessionStorage, текст чату лише в памʼяті.
@@ -70,11 +95,12 @@ function isUnavailable(error: TutorError | null): boolean {
 
 /** Пояснення модуля з Рюкзака (пакет на пристрої). */
 function useCachedExplanation(
-  lessonId: string,
-  moduleId: string,
+  lessonId: string | undefined,
+  moduleId: string | undefined,
 ): string | null {
   return (
     useLiveQuery(async () => {
+      if (!lessonId) return null;
       const packs = await db.packs.toArray();
       let lessonLevel: string | null = null;
       for (const pack of packs) {
@@ -89,8 +115,14 @@ function useCachedExplanation(
   );
 }
 
-export default function TutorChat({ lessonId, moduleId, cardId }: Props) {
-  const [open, setOpen] = useState(false);
+export default function TutorChat({
+  lessonId,
+  moduleId,
+  cardId,
+  page = false,
+}: Props) {
+  const chatKey = moduleId ?? FREE_CHAT;
+  const [open, setOpen] = useState(page);
   const [lines, setLines] = useState<Line[]>([]);
   const [task, setTask] = useState<TutorTask | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -101,7 +133,7 @@ export default function TutorChat({ lessonId, moduleId, cardId }: Props) {
   const [waitLeft, setWaitLeft] = useState(0);
   const userId = useAppSelector((s) => s.auth.session?.user.id);
   const [conversationId, setConversationId] = useState(() =>
-    conversationFor(userId, moduleId),
+    conversationFor(userId, chatKey),
   );
   const [ask] = useAskTutorMutation();
   const cached = useCachedExplanation(lessonId, moduleId);
@@ -121,13 +153,13 @@ export default function TutorChat({ lessonId, moduleId, cardId }: Props) {
   }, [lines, busy, open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || page) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, page]);
 
   const push = (line: Omit<Line, "id">) =>
     setLines((prev) => [...prev, { ...line, id: generateId() }]);
@@ -156,9 +188,8 @@ export default function TutorChat({ lessonId, moduleId, cardId }: Props) {
 
   const fallback = (error: TutorError | null) => {
     if (error?.status === 429) {
-      const seconds = error.retryAfter;
-      setWaitLeft(seconds ?? 10);
-      push({ role: "tutor", text: t.tooMany(seconds), note: true });
+      // Лише живий відлік під чатом: окрема репліка з числом секунд застигала б.
+      setWaitLeft(error.retryAfter ?? 10);
       return;
     }
     if (error?.code === "INVALID_IMAGE") {
@@ -198,7 +229,7 @@ export default function TutorChat({ lessonId, moduleId, cardId }: Props) {
       ) as TutorError | null;
       if (error?.status === 404 && !renewed) {
         // Розмову не знайдено (id чужий або застарів): нова розмова й один повтор.
-        const fresh = conversationFor(userId, moduleId, true);
+        const fresh = conversationFor(userId, chatKey, true);
         setConversationId(fresh);
         setBusy(false);
         await send({ ...body, conversation_id: fresh }, shown, true);
@@ -231,6 +262,23 @@ export default function TutorChat({ lessonId, moduleId, cardId }: Props) {
     void send(base("check", { message }), message);
   };
 
+  /** «Інше питання»: сервер тримає відкриту задачу в розмові й повертав би її в наступній
+   * відповіді, тож починаємо нову розмову. Переписка на екрані лишається. */
+  const otherQuestion = () => {
+    setTask(null);
+    setSuggestions([]);
+    setFailed(null);
+    setConversationId(conversationFor(userId, chatKey, true));
+  };
+
+  /** Вільне питання: режим (пояснити, задача) вибирає AI за текстом. */
+  const sendQuestion = (text: string) => {
+    const message = text.trim();
+    if (!message) return;
+    setAnswer("");
+    void send(base(undefined, { message }), message);
+  };
+
   const onPhoto = async (file: File | undefined) => {
     if (!file) return;
     try {
@@ -243,6 +291,288 @@ export default function TutorChat({ lessonId, moduleId, cardId }: Props) {
 
   const options = task?.options ?? [];
 
+  const panel = (
+    <div
+      role={page ? undefined : "dialog"}
+      aria-modal={page ? undefined : true}
+      aria-label={t.title}
+      onClick={(e) => e.stopPropagation()}
+      className={
+        page
+          ? "flex h-full min-h-0 w-full flex-col rounded-3xl border border-line bg-surface"
+          : "flex max-h-[90dvh] w-full flex-col rounded-t-3xl border border-line bg-surface md:h-full md:max-h-none md:max-w-[440px] md:rounded-none"
+      }
+    >
+      <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <MoleAvatar size={44} />
+          <div className="min-w-0">
+            <h2 className="font-heading text-xl leading-6 text-parchment">
+              {t.name}
+            </h2>
+            <p className="truncate text-xs leading-4 text-dim">
+              {busy ? t.digging : t.role}
+            </p>
+          </div>
+        </div>
+        {!page && (
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className={`${outline} min-h-12`}
+          >
+            {t.close}
+          </button>
+        )}
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
+        {/* Вітання Мамая — рукописом, як кріт на інших сторінках */}
+        <div className="flex items-end gap-3">
+          <img
+            src={mole}
+            alt=""
+            width={64}
+            height={64}
+            className="size-16 shrink-0 drop-shadow-[0_0_14px_rgba(242,178,92,0.35)]"
+          />
+          <p className="flex-1 rounded-[18px] rounded-bl-[4px] border border-line bg-surface-2 px-4 py-3 font-mole text-[22px] leading-[26px] text-parchment">
+            {page ? t.helloFree : t.hello}
+          </p>
+        </div>
+        {page && lines.length === 0 && (
+          <div className="flex flex-wrap gap-2 pl-[76px]">
+            {t.examples.map((q) => (
+              <button
+                key={q}
+                type="button"
+                disabled={locked}
+                onClick={() => sendQuestion(q)}
+                className="min-h-11 rounded-full border border-line-strong px-4 text-left text-sm text-parchment hover:bg-surface-2 disabled:opacity-50"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
+        {lines.map((line) =>
+          line.role === "you" ? (
+            <div
+              key={line.id}
+              className="ml-10 self-end rounded-2xl rounded-br-[4px] bg-accent-soft px-4 py-3 text-base text-parchment"
+            >
+              {line.text}
+            </div>
+          ) : (
+            <div key={line.id} className="mr-4 flex items-end gap-2">
+              <MoleAvatar />
+              <div
+                className={`min-w-0 flex-1 rounded-2xl rounded-bl-[4px] bg-surface-2 px-4 py-3 text-base leading-6 ${line.note ? "text-muted" : "text-parchment"}`}
+              >
+                {line.note ? line.text : <Markdown text={line.text} />}
+              </div>
+            </div>
+          ),
+        )}
+        {busy && (
+          <div className="flex items-center gap-2 text-sm text-dim">
+            <MoleAvatar />
+            {t.thinking}
+          </div>
+        )}
+        {waitLeft > 0 && (
+          <p className="text-sm text-dim">{t.tooMany(waitLeft)}</p>
+        )}
+
+        {task && !safety && (
+          <div className="rounded-2xl border border-accent/40 p-4">
+            <p className="text-xs font-semibold tracking-wide text-accent uppercase">
+              {t.taskLabel}
+            </p>
+            <p className="mt-1 text-base leading-6 text-parchment">
+              {task.question}
+            </p>
+          </div>
+        )}
+
+        {safety && (
+          <>
+            <p className="rounded-2xl bg-surface-2 px-4 py-3 text-base leading-6 text-muted">
+              {t.safety}
+            </p>
+            <button
+              type="button"
+              className={outline}
+              onClick={() => setSafety(false)}
+            >
+              {page ? t.continueChat : t.continueLesson}
+            </button>
+          </>
+        )}
+
+        {failed && !busy && waitLeft === 0 && (
+          <button
+            type="button"
+            className={outline}
+            onClick={() => void send(failed)}
+          >
+            {t.retry}
+          </button>
+        )}
+        <div ref={endRef} />
+      </div>
+
+      {!safety && (
+        <div className="flex max-h-[55dvh] shrink-0 flex-col gap-3 overflow-y-auto border-t border-line px-5 py-4">
+          {/* «Поясни інакше» й «Дай задачу» мають сенс лише з модулем уроку */}
+          {moduleId && (
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => void send(base("explain"))}
+                className={outline}
+              >
+                {t.explain}
+              </button>
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => void send(base("practice"))}
+                className={outline}
+              >
+                {t.practice}
+              </button>
+            </div>
+          )}
+          {suggestions.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {suggestions.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  disabled={locked}
+                  onClick={() => void send(base(undefined, { message: s }), s)}
+                  className="min-h-11 rounded-full border border-line-strong px-4 text-sm text-parchment hover:bg-surface-2 disabled:opacity-50"
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {task && (
+            <>
+              {options.length > 0 ? (
+                <div className="flex flex-col gap-2">
+                  {options.map((o) => (
+                    <button
+                      key={o}
+                      type="button"
+                      disabled={locked}
+                      onClick={() => sendAnswer(o)}
+                      className={outline}
+                    >
+                      {o}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <form
+                  className="flex gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    sendAnswer(answer);
+                  }}
+                >
+                  <input
+                    value={answer}
+                    onChange={(e) => setAnswer(e.target.value)}
+                    aria-label={t.answerLabel}
+                    placeholder={t.answerPlaceholder}
+                    maxLength={2000}
+                    className="h-14 min-w-0 flex-1 rounded-[10px] border border-line-strong bg-oil px-4 text-base text-parchment placeholder:text-dim focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={locked || answer.trim() === ""}
+                    className={primary}
+                  >
+                    {t.check}
+                  </button>
+                </form>
+              )}
+              <input
+                ref={photoRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => {
+                  void onPhoto(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              <div
+                className={page ? "grid grid-cols-2 gap-3" : "flex flex-col"}
+              >
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() => photoRef.current?.click()}
+                  className={outline}
+                >
+                  <span aria-hidden="true" className="mr-2">
+                    📷
+                  </span>
+                  {page ? t.photoSent : t.photo}
+                </button>
+                {page && (
+                  <button
+                    type="button"
+                    disabled={locked}
+                    onClick={otherQuestion}
+                    className={outline}
+                  >
+                    {t.otherQuestion}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+
+          {page && !task && (
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendQuestion(answer);
+              }}
+            >
+              <input
+                value={answer}
+                onChange={(e) => setAnswer(e.target.value)}
+                aria-label={t.askLabel}
+                placeholder={t.askPlaceholder}
+                maxLength={2000}
+                className="h-14 min-w-0 flex-1 rounded-[10px] border border-line-strong bg-oil px-4 text-base text-parchment placeholder:text-dim focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={locked || answer.trim() === ""}
+                className={primary}
+              >
+                {t.ask}
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  if (page) return panel;
+
   return (
     <>
       <button
@@ -250,7 +580,7 @@ export default function TutorChat({ lessonId, moduleId, cardId }: Props) {
         onClick={() => setOpen(true)}
         className={`${outline} w-full gap-2`}
       >
-        <span aria-hidden="true">💡</span>
+        <img src={mole} alt="" width={28} height={28} className="size-7" />
         {t.open}
       </button>
 
@@ -259,191 +589,7 @@ export default function TutorChat({ lessonId, moduleId, cardId }: Props) {
           className="fixed inset-0 z-50 flex items-end bg-oil/70 md:justify-end"
           onClick={() => setOpen(false)}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={t.title}
-            onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[90dvh] w-full flex-col rounded-t-3xl border border-line bg-surface md:h-full md:max-h-none md:max-w-[440px] md:rounded-none"
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
-              <h2 className="font-heading text-xl text-parchment">{t.title}</h2>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className={`${outline} min-h-12`}
-              >
-                {t.close}
-              </button>
-            </div>
-
-            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
-              <p className="text-base leading-6 text-muted">{t.hello}</p>
-              {lines.map((line) => (
-                <div
-                  key={line.id}
-                  className={
-                    line.role === "you"
-                      ? "ml-8 self-end rounded-2xl bg-accent-soft px-4 py-3 text-base text-parchment"
-                      : `mr-4 rounded-2xl bg-surface-2 px-4 py-3 text-base leading-6 ${line.note ? "text-muted" : "text-parchment"}`
-                  }
-                >
-                  {line.role === "you" || line.note ? (
-                    line.text
-                  ) : (
-                    <Markdown text={line.text} />
-                  )}
-                </div>
-              ))}
-              {busy && <p className="text-sm text-dim">{t.thinking}</p>}
-              {waitLeft > 0 && (
-                <p className="text-sm text-dim">{t.tooMany(waitLeft)}</p>
-              )}
-
-              {task && !safety && (
-                <div className="rounded-2xl border border-accent/40 p-4">
-                  <p className="text-xs font-semibold tracking-wide text-accent uppercase">
-                    {t.taskLabel}
-                  </p>
-                  <p className="mt-1 text-base leading-6 text-parchment">
-                    {task.question}
-                  </p>
-                </div>
-              )}
-
-              {safety && (
-                <>
-                  <p className="rounded-2xl bg-surface-2 px-4 py-3 text-base leading-6 text-muted">
-                    {t.safety}
-                  </p>
-                  <button
-                    type="button"
-                    className={outline}
-                    onClick={() => setSafety(false)}
-                  >
-                    {t.continueLesson}
-                  </button>
-                </>
-              )}
-
-              {failed && !busy && waitLeft === 0 && (
-                <button
-                  type="button"
-                  className={outline}
-                  onClick={() => void send(failed)}
-                >
-                  {t.retry}
-                </button>
-              )}
-              <div ref={endRef} />
-            </div>
-
-            {!safety && (
-              <div className="flex max-h-[55dvh] shrink-0 flex-col gap-3 overflow-y-auto border-t border-line px-5 py-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    disabled={locked}
-                    onClick={() => void send(base("explain"))}
-                    className={outline}
-                  >
-                    {t.explain}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={locked}
-                    onClick={() => void send(base("practice"))}
-                    className={outline}
-                  >
-                    {t.practice}
-                  </button>
-                </div>
-                {suggestions.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {suggestions.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        disabled={locked}
-                        onClick={() =>
-                          void send(base(undefined, { message: s }), s)
-                        }
-                        className="min-h-11 rounded-full border border-line-strong px-4 text-sm text-parchment hover:bg-surface-2 disabled:opacity-50"
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {task && (
-                  <>
-                    {options.length > 0 ? (
-                      <div className="flex flex-col gap-2">
-                        {options.map((o) => (
-                          <button
-                            key={o}
-                            type="button"
-                            disabled={locked}
-                            onClick={() => sendAnswer(o)}
-                            className={outline}
-                          >
-                            {o}
-                          </button>
-                        ))}
-                      </div>
-                    ) : (
-                      <form
-                        className="flex flex-col gap-2"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          sendAnswer(answer);
-                        }}
-                      >
-                        <input
-                          value={answer}
-                          onChange={(e) => setAnswer(e.target.value)}
-                          aria-label={t.answerLabel}
-                          placeholder={t.answerPlaceholder}
-                          maxLength={2000}
-                          className="h-14 rounded-[10px] border border-line-strong bg-oil px-4 text-base text-parchment placeholder:text-dim focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
-                        />
-                        <button
-                          type="submit"
-                          disabled={locked || answer.trim() === ""}
-                          className={primary}
-                        >
-                          {t.check}
-                        </button>
-                      </form>
-                    )}
-                    <input
-                      ref={photoRef}
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      className="hidden"
-                      onChange={(e) => {
-                        void onPhoto(e.target.files?.[0]);
-                        e.target.value = "";
-                      }}
-                    />
-                    <button
-                      type="button"
-                      disabled={locked}
-                      onClick={() => photoRef.current?.click()}
-                      className={outline}
-                    >
-                      <span aria-hidden="true" className="mr-2">
-                        📷
-                      </span>
-                      {t.photo}
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+          {panel}
         </div>
       )}
     </>

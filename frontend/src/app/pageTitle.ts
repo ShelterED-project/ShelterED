@@ -10,6 +10,7 @@ const TITLES: Record<string, string> = {
   '/student/lessons': 'Мої уроки',
   '/student/lesson': 'Урок',
   '/student/me': 'Я',
+  '/student/tutor': 'Репетитор',
   '/student/calm': 'Спокій',
   '/student/settings': 'Налаштування',
   '/shelter': 'Режим укриття',

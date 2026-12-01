@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { SubmitEvent } from 'react'
-import { useAlertJournalQuery } from '@/features/admin/adminApi'
+import { useAlertLogQuery } from '@/features/admin/adminApi'
 import { downloadAlertsCsv } from '@/features/admin/alertsCsv'
 import { kyivDate } from '@/features/admin/useSchoolOverview'
 import { useClassesQuery } from '@/features/teacher/teacherApi'
@@ -9,6 +9,8 @@ import AdminHeader from './sections/AdminHeader'
 import AdminSidebar from './sections/AdminSidebar'
 import AdminTabs from './sections/AdminTabs'
 import AlarmLog from './sections/AlarmLog'
+import AlertEvents from './sections/AlertEvents'
+import AlertSourceCard from './sections/AlertSourceCard'
 import CreateUserDialog from './sections/CreateUserDialog'
 import MobileGreeting from './sections/MobileGreeting'
 
@@ -26,10 +28,11 @@ export default function AdminAlarmsPage() {
     to: kyivDate(new Date()),
   }))
   const [draft, setDraft] = useState(range)
-  const journal = useAlertJournalQuery(range, { refetchOnMountOrArgChange: true })
+  // Журнал подій містить і самі тривоги: один запит на таблицю, події й стан джерела.
+  const journal = useAlertLogQuery(range, { refetchOnMountOrArgChange: true })
   const classes = useClassesQuery()
   const classNames = new Map((classes.data ?? []).map((c) => [c.id, c.name]))
-  const alerts = journal.data ?? []
+  const alerts = journal.data?.alerts ?? []
 
   function onSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -44,6 +47,8 @@ export default function AdminAlarmsPage() {
         <AdminHeader onAddUser={() => setCreating(true)} title={t.title} />
         <main className="flex flex-col gap-5 px-5 pt-6 pb-24 md:px-8 md:pb-8 xl:gap-6 xl:px-10 xl:py-8">
           <MobileGreeting title={t.title} />
+          {journal.data && <AlertSourceCard source={journal.data.source} />}
+
           <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 text-sm font-semibold text-parchment">
               {t.range.from}
@@ -99,6 +104,8 @@ export default function AdminAlarmsPage() {
               </button>
             }
           />
+
+          {journal.data && <AlertEvents alerts={alerts} />}
         </main>
       </div>
       <AdminTabs activeId="alarms" />

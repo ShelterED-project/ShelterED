@@ -14,6 +14,7 @@ import LessonsPage from '@/pages/student/LessonsPage'
 import MePage from '@/pages/student/MePage'
 import StudentSettingsPage from '@/pages/student/SettingsPage'
 import StudentPage from '@/pages/student/StudentPage'
+import TutorPage from '@/pages/student/TutorPage'
 import RootLayout from './RootLayout'
 
 /**
@@ -48,6 +49,7 @@ export const router = createBrowserRouter([
               { path: '/student/lessons', element: <LessonsPage /> },
               { path: '/student/lesson', element: <LessonPage /> },
               { path: '/student/me', element: <MePage /> },
+              { path: '/student/tutor', element: <TutorPage /> },
               { path: '/student/calm', element: <CalmPage /> },
               { path: '/student/settings', element: <StudentSettingsPage /> },
               { path: '/shelter', element: <ShelterModePage /> },
