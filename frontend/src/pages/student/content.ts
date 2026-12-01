@@ -113,15 +113,21 @@ export const todayLessons = {
   },
 }
 
-export type NavId = 'route' | 'lessons' | 'calm' | 'me' | 'settings'
+export type NavId = 'route' | 'lessons' | 'tutor' | 'calm' | 'me' | 'settings'
 
 /** Розділи з готовою сторінкою мають маршрут; решта поки без переходу. */
 export const navRoutes: Partial<Record<NavId, string>> = {
   route: '/student',
   lessons: '/student/lessons',
+  tutor: '/student/tutor',
   me: '/student/me',
   calm: '/student/calm',
   settings: '/student/settings',
+}
+
+export const tutorPage = {
+  title: 'Репетитор',
+  subtitle: 'Спитай про будь-яку тему з уроків',
 }
 
 export const calmPage = {
@@ -257,6 +263,7 @@ export const studentSettings = {
 export const sidebarNav: { id: NavId; label: string }[] = [
   { id: 'route', label: 'Маршрут' },
   { id: 'lessons', label: 'Уроки' },
+  { id: 'tutor', label: 'Репетитор' },
   { id: 'calm', label: 'Спокій' },
   { id: 'me', label: 'Я' },
   { id: 'settings', label: 'Налаштування' },
@@ -267,6 +274,7 @@ export type TabId = Exclude<NavId, 'settings'>
 export const mobileTabs: { id: TabId; label: string }[] = [
   { id: 'route', label: 'Маршрут' },
   { id: 'lessons', label: 'Уроки' },
+  { id: 'tutor', label: 'Репетитор' },
   { id: 'calm', label: 'Спокій' },
   { id: 'me', label: 'Я' },
 ]
