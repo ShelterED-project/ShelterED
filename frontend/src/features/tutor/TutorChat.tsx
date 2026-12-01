@@ -188,9 +188,8 @@ export default function TutorChat({
 
   const fallback = (error: TutorError | null) => {
     if (error?.status === 429) {
-      const seconds = error.retryAfter;
-      setWaitLeft(seconds ?? 10);
-      push({ role: "tutor", text: t.tooMany(seconds), note: true });
+      // Лише живий відлік під чатом: окрема репліка з числом секунд застигала б.
+      setWaitLeft(error.retryAfter ?? 10);
       return;
     }
     if (error?.code === "INVALID_IMAGE") {
@@ -261,6 +260,15 @@ export default function TutorChat({
     if (!message) return;
     setAnswer("");
     void send(base("check", { message }), message);
+  };
+
+  /** «Інше питання»: сервер тримає відкриту задачу в розмові й повертав би її в наступній
+   * відповіді, тож починаємо нову розмову. Переписка на екрані лишається. */
+  const otherQuestion = () => {
+    setTask(null);
+    setSuggestions([]);
+    setFailed(null);
+    setConversationId(conversationFor(userId, chatKey, true));
   };
 
   /** Вільне питання: режим (пояснити, задача) вибирає AI за текстом. */
@@ -523,7 +531,7 @@ export default function TutorChat({
                   <button
                     type="button"
                     disabled={locked}
-                    onClick={() => setTask(null)}
+                    onClick={otherQuestion}
                     className={outline}
                   >
                     {t.otherQuestion}
