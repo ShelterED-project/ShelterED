@@ -1,6 +1,6 @@
 import TutorChat from '@/features/tutor/TutorChat'
 import { tutorPage } from './content'
-import PageHeader, { MobileTitle } from './sections/PageHeader'
+import PageHeader from './sections/PageHeader'
 import StudentSidebar from './sections/StudentSidebar'
 import StudentTabs from './sections/StudentTabs'
 
@@ -14,9 +14,8 @@ export default function TutorPage() {
       <StudentSidebar activeId="tutor" />
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={tutorPage.title} subtitle={tutorPage.subtitle} />
-        <main className="flex flex-col gap-6 px-5 pt-6 pb-24 md:px-8 md:pb-8 xl:px-10 xl:py-8">
-          <MobileTitle title={tutorPage.title} subtitle={tutorPage.subtitle} />
-          <div className="mx-auto flex h-[calc(100dvh-15rem)] min-h-[420px] w-full max-w-3xl md:h-[calc(100dvh-10rem)] xl:h-[calc(100dvh-12rem)]">
+        <main className="flex flex-col px-5 pt-4 pb-24 md:pt-6 md:px-8 md:pb-8 xl:px-10 xl:py-8">
+          <div className="mx-auto flex h-[calc(100dvh-10.5rem)] min-h-[400px] w-full max-w-3xl md:h-[calc(100dvh-10rem)] xl:h-[calc(100dvh-12rem)]">
             <TutorChat page />
           </div>
         </main>

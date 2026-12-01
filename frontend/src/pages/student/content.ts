@@ -127,7 +127,7 @@ export const navRoutes: Partial<Record<NavId, string>> = {
 
 export const tutorPage = {
   title: 'Репетитор',
-  subtitle: 'Спитай про будь-яку тему з уроків',
+  subtitle: 'Кріт Мамай пояснить будь-яку тему з уроків',
 }
 
 export const calmPage = {
