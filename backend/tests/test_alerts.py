@@ -1177,3 +1177,50 @@ async def test_poll_skips_db_while_relevant_alerts_are_unchanged(
     provider.alerts = []  # відбій у Києві
     result = await alerts_worker._poll(provider)
     assert passes == 2 and result["ended"] == 2
+
+
+async def test_alert_event_log(client: AsyncClient, db_session, world, enqueued) -> None:
+    """Журнал подій тривог: хто оголосив ручну, клас, перекличка з відмітками; стан
+    джерела тривог і локації школи; лише адміністрація своєї школи."""
+    body = {"id": str(uuid.uuid4()), "class_id": str(world.class_a.id), "is_drill": True}
+    created = await client.post("/alerts/manual", json=body, headers=auth_header(world.teacher_a))
+    assert created.status_code == 201
+    session_id = await db_session.scalar(
+        select(RollCallSession.id).where(RollCallSession.alert_event_id == uuid.UUID(body["id"]))
+    )
+    sync = {
+        "sent_at": now().isoformat(),
+        "events": [
+            {
+                "client_event_id": str(uuid.uuid4()),
+                "type": "rollcall_status",
+                "device_id": str(uuid.uuid4()),
+                "occurred_at": now().isoformat(),
+                "payload": {"session_id": str(session_id), "status": "in_shelter"},
+            }
+        ],
+    }
+    marked = await client.post("/sync/events", json=sync, headers=auth_header(world.student_a))
+    assert marked.json()["results"][0]["status"] == "accepted", marked.text
+    end = await client.post(f"/alerts/{body['id']}/end", headers=auth_header(world.admin))
+    assert end.status_code == 200
+
+    resp = await client.get("/alerts/log", headers=auth_header(world.admin))
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["source"]["provider"] == service.SOURCE_NAME
+    assert data["source"]["region_code"] == world.school.region_code
+    if not data["source"]["enabled"]:
+        assert data["source"]["available"] is False
+    [entry] = [a for a in data["alerts"] if a["id"] == body["id"]]
+    assert entry["created_by_name"] == world.teacher_a.display_name
+    assert entry["class_name"] == world.class_a.name
+    assert entry["ended_at"] is not None
+    [rc] = entry["rollcalls"]
+    assert rc["class_name"] == world.class_a.name and rc["closed_at"] is not None
+    assert (rc["in_shelter"], rc["safe"]) == (1, 0) and rc["total"] >= 1
+
+    other = await client.get("/alerts/log", headers=auth_header(world.other_admin))
+    assert body["id"] not in {a["id"] for a in other.json()["alerts"]}
+    forbidden = await client.get("/alerts/log", headers=auth_header(world.teacher_a))
+    assert forbidden.status_code == 403

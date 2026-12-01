@@ -88,3 +88,90 @@ class ActiveAlertsOut(BaseModel):
 
 
 ALERT_EXAMPLES = {"api": _ALERT_EXAMPLE, "manual": _MANUAL_EXAMPLE}
+
+
+# ---------- журнал подій тривог для адміна ----------
+
+
+class AlertSourceStatus(BaseModel):
+    """Чи працюють автоматичні тривоги для школи: опитування API тривог і локації школи."""
+
+    provider: str = Field(description="Провайдер тривог")
+    enabled: bool = Field(description="Токен API тривог налаштовано: опитування увімкнене")
+    available: bool = Field(description="Свіжий успіх опитування (як `source_available`)")
+    last_success_at: dt.datetime | None = Field(description="Останнє успішне опитування")
+    last_attempt_at: dt.datetime | None = Field(
+        description="Остання спроба, записана в БД (без змін у тривогах БД не оновлюється)"
+    )
+    last_error: str | None = Field(description="Тип помилки останньої невдалої спроби")
+    poll_interval_s: int
+    region_code: str | None = Field(description="Область школи (uid alerts.in.ua)")
+    raion_uid: str | None
+    hromada_uid: str | None
+    city_uid: str | None
+
+
+class AlertClassRollCall(BaseModel):
+    """Перекличка класу під час тривоги."""
+
+    class_id: uuid.UUID
+    class_name: str
+    opened_at: dt.datetime
+    closed_at: dt.datetime | None
+    in_shelter: int
+    safe: int
+    total: int = Field(description="Учнів у класі зараз")
+
+
+class AlertLogEntry(AlertOut):
+    """Тривога журналу з подробицями: хто оголосив, клас, переклички."""
+
+    created_by_name: str | None = Field(description="Хто оголосив ручну тривогу")
+    class_name: str | None = Field(description="Клас ручної тривоги")
+    rollcalls: list[AlertClassRollCall]
+
+
+class AlertLogOut(BaseModel):
+    source: AlertSourceStatus
+    alerts: list[AlertLogEntry] = Field(description="Тривоги школи, найновіші першими")
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "source": {
+                        "provider": "alerts.in.ua",
+                        "enabled": True,
+                        "available": True,
+                        "last_success_at": "2026-11-05T09:31:00Z",
+                        "last_attempt_at": "2026-11-05T09:30:00Z",
+                        "last_error": None,
+                        "poll_interval_s": 30,
+                        "region_code": "14",
+                        "raion_uid": "56",
+                        "hromada_uid": None,
+                        "city_uid": None,
+                    },
+                    "alerts": [
+                        {
+                            **_MANUAL_EXAMPLE,
+                            "ended_at": "2026-11-05T09:50:00Z",
+                            "created_by_name": "Олена Шевчук",
+                            "class_name": "5-А",
+                            "rollcalls": [
+                                {
+                                    "class_id": CLASS_ID,
+                                    "class_name": "5-А",
+                                    "opened_at": "2026-11-05T09:30:00Z",
+                                    "closed_at": "2026-11-05T09:50:00Z",
+                                    "in_shelter": 20,
+                                    "safe": 3,
+                                    "total": 25,
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ]
+        }
+    )

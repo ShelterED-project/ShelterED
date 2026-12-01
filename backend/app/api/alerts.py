@@ -11,7 +11,15 @@ from fastapi import APIRouter, Query, Response, status
 
 from app.api.deps import Admin, CurrentUser, Session, SettingsDep, Staff
 from app.api.stub import example, example_of
-from app.schemas.alerts import ALERT_EXAMPLES, ActiveAlertsOut, AlertOut, ManualAlertCreate
+from app.schemas.alerts import (
+    ALERT_EXAMPLES,
+    ActiveAlertsOut,
+    AlertLogEntry,
+    AlertLogOut,
+    AlertOut,
+    AlertSourceStatus,
+    ManualAlertCreate,
+)
 from app.schemas.errors import ErrorResponse
 from app.services import alerts as service
 
@@ -104,3 +112,36 @@ async def alert_journal(
     `from`/`to` — дати за київським часом, включно."""
     rows = await service.journal(session, admin, date_from, date_to, limit, offset)
     return [AlertOut.model_validate(a) for a in rows]
+
+
+@router.get(
+    "/alerts/log",
+    response_model=AlertLogOut,
+    responses={200: example_of(AlertLogOut), **R401, **R403},
+)
+async def alert_log(
+    admin: Admin,
+    session: Session,
+    settings: SettingsDep,
+    date_from: Annotated[dt.date | None, Query(alias="from")] = None,
+    date_to: Annotated[dt.date | None, Query(alias="to")] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> AlertLogOut:
+    """Журнал подій тривог для адміністрації школи: чи працюють автоматичні тривоги
+    (опитування API, остання помилка, локації школи) і тривоги школи з подробицями — хто
+    оголосив ручну, переклички класів (в укритті / в безпеці / усього учнів).
+    `from`/`to` — дати за київським часом, включно."""
+    source = await service.source_status(session, settings, admin.school_id)
+    entries = await service.event_log(session, admin, date_from, date_to, limit)
+    return AlertLogOut(
+        source=AlertSourceStatus(**source),
+        alerts=[
+            AlertLogEntry(
+                **AlertOut.model_validate(e["alert"]).model_dump(),
+                created_by_name=e["created_by_name"],
+                class_name=e["class_name"],
+                rollcalls=e["rollcalls"],
+            )
+            for e in entries
+        ],
+    )

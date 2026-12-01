@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.models.alerts import AlertEvent, AlertSource
-from app.models.rollcall import RollCallSession
+from app.models.rollcall import RollCallSession, RollCallStatus
 from app.models.school import ClassMembership, ParentChild, School, SchoolClass, User
 from app.schemas.alerts import ManualAlertCreate
 from app.services import auth as auth_service
@@ -742,3 +742,121 @@ async def journal(
         query.order_by(AlertEvent.started_at.desc(), AlertEvent.id).limit(limit).offset(offset)
     )
     return list(rows)
+
+
+# ---------- журнал подій тривог (адмін) ----------
+
+
+def _person(user: User | None) -> str | None:
+    if user is None:
+        return None
+    return f"{user.display_name} {user.last_name or ''}".strip()
+
+
+async def source_status(
+    session: AsyncSession, settings: Settings, school_id: uuid.UUID | None
+) -> dict[str, Any]:
+    """Чи працюють автоматичні тривоги: стан опитування провайдера й локації школи."""
+    src = await session.get(AlertSource, SOURCE_NAME)
+    last_success = src.last_success_at if src else None
+    cached = cached_source_success()
+    if cached is not None and (last_success is None or cached > last_success):
+        last_success = cached
+    school = await session.get(School, school_id) if school_id else None
+    return {
+        "provider": SOURCE_NAME,
+        "enabled": settings.alerts_polling_enabled,
+        "available": await source_available(session, settings),
+        "last_success_at": last_success,
+        "last_attempt_at": src.last_attempt_at if src else None,
+        "last_error": src.last_error if src else None,
+        "poll_interval_s": settings.alerts_poll_interval_s,
+        "region_code": school.region_code if school else None,
+        "raion_uid": school.alert_raion_uid if school else None,
+        "hromada_uid": school.alert_hromada_uid if school else None,
+        "city_uid": school.alert_city_uid if school else None,
+    }
+
+
+async def event_log(
+    session: AsyncSession,
+    admin: User,
+    date_from: dt.date | None,
+    date_to: dt.date | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Тривоги журналу з подробицями: хто оголосив ручну, клас і переклички класів
+    (відкрито/закрито, скільки в укритті й у безпеці з усіх учнів класу)."""
+    alerts = await journal(session, admin, date_from, date_to, limit, 0)
+    if not alerts:
+        return []
+    alert_ids = [a.id for a in alerts]
+    sessions = list(
+        await session.scalars(
+            select(RollCallSession)
+            .where(RollCallSession.alert_event_id.in_(alert_ids))
+            .order_by(RollCallSession.opened_at)
+        )
+    )
+    marks: dict[uuid.UUID, dict[str, int]] = {}
+    if sessions:
+        rows = await session.execute(
+            select(RollCallStatus.session_id, RollCallStatus.status, func.count())
+            .where(RollCallStatus.session_id.in_([s.id for s in sessions]))
+            .group_by(RollCallStatus.session_id, RollCallStatus.status)
+        )
+        for session_id, status, count in rows.all():
+            marks.setdefault(session_id, {})[status] = count
+    class_ids = {s.class_id for s in sessions} | {a.class_id for a in alerts if a.class_id}
+    names: dict[uuid.UUID, str] = {}
+    totals: dict[uuid.UUID, int] = {}
+    if class_ids:
+        names = dict(
+            (
+                await session.execute(
+                    select(SchoolClass.id, SchoolClass.name).where(SchoolClass.id.in_(class_ids))
+                )
+            ).all()
+        )
+        totals = dict(
+            (
+                await session.execute(
+                    select(ClassMembership.class_id, func.count())
+                    .where(
+                        ClassMembership.class_id.in_(class_ids),
+                        ClassMembership.member_role == "student",
+                    )
+                    .group_by(ClassMembership.class_id)
+                )
+            ).all()
+        )
+    creator_ids = {a.created_by for a in alerts if a.created_by}
+    creators = (
+        {u.id: u for u in await session.scalars(select(User).where(User.id.in_(creator_ids)))}
+        if creator_ids
+        else {}
+    )
+    by_alert: dict[uuid.UUID, list[dict[str, Any]]] = {}
+    for s in sessions:
+        assert s.alert_event_id is not None
+        counted = marks.get(s.id, {})
+        by_alert.setdefault(s.alert_event_id, []).append(
+            {
+                "class_id": s.class_id,
+                "class_name": names.get(s.class_id, ""),
+                "opened_at": s.opened_at,
+                "closed_at": s.closed_at,
+                "in_shelter": counted.get("in_shelter", 0),
+                "safe": counted.get("safe", 0),
+                "total": totals.get(s.class_id, 0),
+            }
+        )
+    return [
+        {
+            "alert": a,
+            "created_by_name": _person(creators.get(a.created_by)) if a.created_by else None,
+            "class_name": names.get(a.class_id) if a.class_id else None,
+            "rollcalls": by_alert.get(a.id, []),
+        }
+        for a in alerts
+    ]
