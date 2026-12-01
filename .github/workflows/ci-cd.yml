@@ -196,7 +196,7 @@ jobs:
               docker compose -f docker-compose.prod.yml up -d --force-recreate redis
               docker compose -f docker-compose.prod.yml restart backend celery_worker celery_media celery_beat
             fi
-            docker image prune -f
+            docker image prune -af --filter "until=24h"
             sleep 10
             docker compose -f docker-compose.prod.yml ps
 
