@@ -17,7 +17,7 @@ import TeacherSidebar from './sections/TeacherSidebar'
 import TeacherTabs from './sections/TeacherTabs'
 
 /** Розділи, яких немає у вкладках телефона: на телефоні до них ведуть звідси. */
-const extraSections = sidebarNav.filter((item) => ['schedule', 'map', 'sync'].includes(item.id))
+const extraSections = sidebarNav.filter((item) => ['messages', 'schedule', 'map', 'sync'].includes(item.id))
 
 export default function SettingsPage() {
   const { data: classes = [] } = useClassesQuery()

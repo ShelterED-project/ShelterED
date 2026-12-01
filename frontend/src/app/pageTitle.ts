@@ -19,15 +19,18 @@ const TITLES: Record<string, string> = {
   '/teacher/rollcall': 'Перекличка',
   '/teacher/schedule': 'Розклад',
   '/teacher/map': 'Мапа класу',
+  '/teacher/messages': 'Повідомлення',
   '/teacher/sync': 'Синхронізація',
   '/teacher/settings': 'Налаштування',
   '/parent': 'Огляд',
   '/parent/progress': 'Прогрес',
+  '/parent/messages': 'Повідомлення',
   '/parent/settings': 'Налаштування',
   '/admin': 'Огляд',
   '/admin/classes': 'Класи',
   '/admin/users': 'Користувачі',
   '/admin/alarms': 'Журнал тривог',
+  '/admin/messages': 'Повідомлення',
   '/admin/settings': 'Налаштування',
 }
 

@@ -3,8 +3,9 @@ import LogoutButton from '@/features/auth/LogoutButton'
 import Brand from './Brand'
 import NavIcon from './NavIcon'
 
-/** to: маршрут розділу; без нього пункт поки без переходу (розділ ще не зроблено). */
-export type NavItem = { id: string; label: string; icon: string; to?: string }
+/** to: маршрут розділу; без нього пункт поки без переходу (розділ ще не зроблено).
+ * badge: лічильник нового (наприклад, непрочитаних розмов); 0 — без значка. */
+export type NavItem = { id: string; label: string; icon: string; to?: string; badge?: number }
 export type SidebarUser = { initials: string; name: string; role: string }
 
 type Props = {
@@ -28,10 +29,32 @@ export default function AppSidebar({ items, activeId, user, userInHeader = false
           const className = `flex h-11 items-center justify-center gap-3 rounded-[10px] px-3 text-[15px] focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none xl:justify-start ${
             isActive ? 'bg-surface-2 font-semibold text-accent' : 'text-muted hover:bg-surface'
           }`
+          const badge = item.badge && item.badge > 0 ? (item.badge > 9 ? '9+' : String(item.badge)) : null
           const content = (
             <>
-              <NavIcon src={item.icon} size={20} />
+              <span className="relative flex">
+                <NavIcon src={item.icon} size={20} />
+                {badge && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-2 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] leading-none font-bold text-oil xl:hidden"
+                  >
+                    {badge}
+                  </span>
+                )}
+              </span>
               <span className="sr-only xl:not-sr-only">{item.label}</span>
+              {badge && (
+                <>
+                  <span className="sr-only">: {item.badge}</span>
+                  <span
+                    aria-hidden="true"
+                    className="ml-auto hidden h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] leading-none font-bold text-oil xl:flex"
+                  >
+                    {badge}
+                  </span>
+                </>
+              )}
             </>
           )
           return item.to ? (

@@ -1,5 +1,6 @@
 import iconPlus from '@/assets/admin/plus-dark.svg'
 import iconSearch from '@/assets/admin/search.svg'
+import MessagesBell from '@/features/messages/MessagesBell'
 import Brand from '@/shared/ui/Brand'
 import SettingsLink from '@/shared/ui/SettingsLink'
 import { school } from '../content'
@@ -55,6 +56,7 @@ export default function AdminHeader({ onAddUser, title = school.name, search }: 
           <img src={iconPlus} alt="" width={18} height={18} />
           <span className="hidden md:inline">Додати користувача</span>
         </button>
+        <MessagesBell to="/admin/messages" />
         <SettingsLink to="/admin/settings" className="md:hidden" />
       </div>
     </header>

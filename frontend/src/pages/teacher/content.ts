@@ -195,13 +195,14 @@ export const syncPage = {
     refreshing: 'Оновлюємо…',
   },
 }
-export type NavId = 'overview' | 'rollcall' | 'lessons' | 'schedule' | 'map' | 'sync' | 'settings'
+export type NavId = 'overview' | 'rollcall' | 'lessons' | 'messages' | 'schedule' | 'map' | 'sync' | 'settings'
 
 /** Розділи з готовою сторінкою мають маршрут; решта поки без переходу. */
 export const navRoutes: Partial<Record<NavId | TabId, string>> = {
   overview: '/teacher',
   rollcall: '/teacher/rollcall',
   lessons: '/teacher/lessons',
+  messages: '/teacher/messages',
   sync: '/teacher/sync',
   schedule: '/teacher/schedule',
   map: '/teacher/map',
@@ -256,6 +257,7 @@ export const sidebarNav: { id: NavId; label: string }[] = [
   { id: 'overview', label: 'Огляд' },
   { id: 'rollcall', label: 'Перекличка' },
   { id: 'lessons', label: 'Уроки' },
+  { id: 'messages', label: 'Повідомлення' },
   { id: 'schedule', label: 'Розклад' },
   { id: 'map', label: 'Мапа класу' },
   { id: 'sync', label: 'Синхронізація' },
