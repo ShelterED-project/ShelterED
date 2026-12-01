@@ -1385,6 +1385,31 @@
         "title": "CardUpdate",
         "type": "object"
       },
+      "ChildRef": {
+        "properties": {
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "class_name"
+        ],
+        "title": "ChildRef",
+        "type": "object"
+      },
       "ClassCreate": {
         "description": "Створення класу. `id` генерує клієнт; повтор із тими самими даними ідемпотентний.",
         "examples": [
@@ -1909,6 +1934,177 @@
           "url"
         ],
         "title": "CommonsImport",
+        "type": "object"
+      },
+      "ContactsOut": {
+        "description": "Кому можна почати писати. Батькам — `teachers` і `schools`, персоналу — `parents`.",
+        "examples": [
+          {
+            "parents": [],
+            "schools": [
+              {
+                "name": "Ліцей № 1",
+                "school_id": "0192f0a0-0000-7000-8000-000000000010"
+              }
+            ],
+            "teachers": [
+              {
+                "children": [
+                  {
+                    "class_name": "5-А",
+                    "name": "Марія Бондаренко"
+                  }
+                ],
+                "name": "Ірина Коваленко",
+                "teacher_id": "0192f0a0-0000-7000-8000-0000000000aa"
+              }
+            ]
+          }
+        ],
+        "properties": {
+          "parents": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ParentContact"
+            },
+            "title": "Parents",
+            "type": "array"
+          },
+          "schools": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SchoolContact"
+            },
+            "title": "Schools",
+            "type": "array"
+          },
+          "teachers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TeacherContact"
+            },
+            "title": "Teachers",
+            "type": "array"
+          }
+        },
+        "title": "ContactsOut",
+        "type": "object"
+      },
+      "ConversationOut": {
+        "examples": [
+          {
+            "children": [
+              {
+                "class_name": "5-А",
+                "name": "Марія Бондаренко"
+              }
+            ],
+            "counterpart": {
+              "id": "0192f0a0-0000-7000-8000-0000000000aa",
+              "kind": "teacher",
+              "name": "Ірина Коваленко"
+            },
+            "id": "0192f0a0-0000-7000-8000-000000000c01",
+            "kind": "teacher",
+            "last_message": {
+              "author_id": "0192f0a0-0000-7000-8000-0000000000aa",
+              "author_name": "Ірина Коваленко",
+              "author_role": "teacher",
+              "body": "Добрий день! Марія сьогодні добре працювала на уроці в укритті.",
+              "conversation_id": "0192f0a0-0000-7000-8000-000000000c01",
+              "created_at": "2026-12-08T10:15:02Z",
+              "id": "0192f0a0-0000-7000-8000-000000000d01",
+              "is_mine": false
+            },
+            "last_message_at": "2026-12-08T10:15:02Z",
+            "unread_count": 1
+          }
+        ],
+        "properties": {
+          "children": {
+            "description": "Діти батьків, повʼязані з цією розмовою",
+            "items": {
+              "$ref": "#/components/schemas/ChildRef"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "counterpart": {
+            "$ref": "#/components/schemas/Counterpart"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "teacher",
+              "admin"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_message_at": {
+            "format": "date-time",
+            "title": "Last Message At",
+            "type": "string"
+          },
+          "unread_count": {
+            "title": "Unread Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "counterpart",
+          "children",
+          "last_message",
+          "last_message_at",
+          "unread_count"
+        ],
+        "title": "ConversationOut",
+        "type": "object"
+      },
+      "Counterpart": {
+        "description": "Співрозмовник: для батьків — вчитель або школа (адміністрація), для персоналу — батьки.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "teacher",
+              "school",
+              "parent"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "Counterpart",
         "type": "object"
       },
       "CurrentLessonOut": {
@@ -3334,6 +3530,141 @@
         "title": "MediaUpdate",
         "type": "object"
       },
+      "MessageIn": {
+        "description": "Нове повідомлення. Адресат — рівно одне поле: батьки пишуть вчителю (`teacher_id`) або\nадміністрації школи (`school_id`), вчитель і адміністрація — батькам (`parent_id`).",
+        "examples": [
+          {
+            "body": "Добрий день! Маю питання щодо уроку.",
+            "id": "0192f0a0-0000-7000-8000-000000000d01",
+            "teacher_id": "0192f0a0-0000-7000-8000-0000000000aa"
+          }
+        ],
+        "properties": {
+          "body": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "id": {
+            "description": "UUID повідомлення від клієнта; повтор не створює дубля",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "school_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "School Id"
+          },
+          "teacher_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teacher Id"
+          }
+        },
+        "required": [
+          "id",
+          "body"
+        ],
+        "title": "MessageIn",
+        "type": "object"
+      },
+      "MessageOut": {
+        "examples": [
+          {
+            "author_id": "0192f0a0-0000-7000-8000-0000000000aa",
+            "author_name": "Ірина Коваленко",
+            "author_role": "teacher",
+            "body": "Добрий день! Марія сьогодні добре працювала на уроці в укритті.",
+            "conversation_id": "0192f0a0-0000-7000-8000-000000000c01",
+            "created_at": "2026-12-08T10:15:02Z",
+            "id": "0192f0a0-0000-7000-8000-000000000d01",
+            "is_mine": false
+          }
+        ],
+        "properties": {
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
+            "type": "string"
+          },
+          "author_name": {
+            "title": "Author Name",
+            "type": "string"
+          },
+          "author_role": {
+            "enum": [
+              "parent",
+              "teacher",
+              "admin"
+            ],
+            "title": "Author Role",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_mine": {
+            "title": "Is Mine",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "conversation_id",
+          "author_id",
+          "author_name",
+          "author_role",
+          "is_mine",
+          "body",
+          "created_at"
+        ],
+        "title": "MessageOut",
+        "type": "object"
+      },
       "ModuleCreate": {
         "description": "Мікромодуль 3–5 хв у частині `shelter` або `main`.",
         "examples": [
@@ -4414,6 +4745,33 @@
           "class_name"
         ],
         "title": "ParentChildOut",
+        "type": "object"
+      },
+      "ParentContact": {
+        "properties": {
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/ChildRef"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "format": "uuid",
+            "title": "Parent Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "parent_id",
+          "name",
+          "children"
+        ],
+        "title": "ParentContact",
         "type": "object"
       },
       "ParentLinkCodeResponse": {
@@ -5647,6 +6005,25 @@
           "alert_city_uid"
         ],
         "title": "SchoolAlertLocationsOut",
+        "type": "object"
+      },
+      "SchoolContact": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "school_id": {
+            "format": "uuid",
+            "title": "School Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "school_id",
+          "name"
+        ],
+        "title": "SchoolContact",
         "type": "object"
       },
       "SlotCreate": {
@@ -6983,6 +7360,33 @@
         "title": "SyncEventsResponse",
         "type": "object"
       },
+      "TeacherContact": {
+        "properties": {
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/ChildRef"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "teacher_id": {
+            "format": "uuid",
+            "title": "Teacher Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "teacher_id",
+          "name",
+          "children"
+        ],
+        "title": "TeacherContact",
+        "type": "object"
+      },
       "TestAnalysisOut": {
         "examples": [
           {
@@ -7745,6 +8149,25 @@
           "answer_type"
         ],
         "title": "TutorTaskOut",
+        "type": "object"
+      },
+      "UnreadOut": {
+        "examples": [
+          {
+            "conversations": 2
+          }
+        ],
+        "properties": {
+          "conversations": {
+            "description": "Скільки розмов мають непрочитані повідомлення",
+            "title": "Conversations",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conversations"
+        ],
+        "title": "UnreadOut",
         "type": "object"
       },
       "UserOut": {
@@ -12965,6 +13388,282 @@
         ]
       }
     },
+    "/conversations": {
+      "get": {
+        "description": "Розмови користувача: батьки — свої, вчитель — свої з батьками учнів своїх класів,\nадміністрація — спільна скринька школи. З кількістю непрочитаних повідомлень.",
+        "operationId": "list_conversations_conversations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationOut"
+                  },
+                  "title": "Response List Conversations Conversations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Розмови, нові зверху"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Недостатньо прав (учень)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Conversations",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/conversations/{conversation_id}/messages": {
+      "get": {
+        "operationId": "list_messages_conversations__conversation_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Лише повідомлення, старші за цей час",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Лише повідомлення, старші за цей час",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MessageOut"
+                  },
+                  "title": "Response List Messages Conversations  Conversation Id  Messages Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Повідомлення від нових до старих"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Недостатньо прав (учень)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Розмову чи адресата не знайдено"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Messages",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/conversations/{conversation_id}/read": {
+      "post": {
+        "description": "Позначає розмову прочитаною до цього моменту (для поточного користувача).",
+        "operationId": "mark_read_conversations__conversation_id__read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Недостатньо прав (учень)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Розмову чи адресата не знайдено"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Mark Read",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
     "/deletion-requests": {
       "get": {
         "description": "Адміністрація — запити своєї школи (`?status=pending` — черга на рішення); батьки —\nзапити щодо своїх дітей (і створені школою чи другим із батьків) та власні. Автора\nвидно лише за роллю (`requested_by_role`).",
@@ -15074,6 +15773,281 @@
         "summary": "Upload Media",
         "tags": [
           "media"
+        ]
+      }
+    },
+    "/messages": {
+      "post": {
+        "description": "Надсилає повідомлення; розмову сервер знаходить або створює сам.\n\nБатьки вказують `teacher_id` (вчитель класу дитини) або `school_id` (адміністрація школи\nдитини), вчитель і адміністрація — `parent_id`. Ідемпотентно: повтор з тим самим `id`\nповертає збережене повідомлення без витрати ліміту; `id` іншого автора — 409.",
+        "operationId": "send_message_messages_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "author_id": "0192f0a0-0000-7000-8000-0000000000aa",
+                  "author_name": "Ірина Коваленко",
+                  "author_role": "teacher",
+                  "body": "Добрий день! Марія сьогодні добре працювала на уроці в укритті.",
+                  "conversation_id": "0192f0a0-0000-7000-8000-000000000c01",
+                  "created_at": "2026-12-08T10:15:02Z",
+                  "id": "0192f0a0-0000-7000-8000-000000000d01",
+                  "is_mine": false
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Успішна відповідь"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Недостатньо прав (учень)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Розмову чи адресата не знайдено"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "MESSAGE_ID_CONFLICT: id уже зайнятий"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "RATE_LIMITED: забагато повідомлень"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Message",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/messages/contacts": {
+      "get": {
+        "description": "Кому можна почати писати: батькам — вчителі класів дітей і адміністрація їхньої школи,\nвчителю — батьки учнів своїх класів, адміністрації — батьки учнів школи.",
+        "operationId": "contacts_messages_contacts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "parents": [],
+                  "schools": [
+                    {
+                      "name": "Ліцей № 1",
+                      "school_id": "0192f0a0-0000-7000-8000-000000000010"
+                    }
+                  ],
+                  "teachers": [
+                    {
+                      "children": [
+                        {
+                          "class_name": "5-А",
+                          "name": "Марія Бондаренко"
+                        }
+                      ],
+                      "name": "Ірина Коваленко",
+                      "teacher_id": "0192f0a0-0000-7000-8000-0000000000aa"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ContactsOut"
+                }
+              }
+            },
+            "description": "Успішна відповідь"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Недостатньо прав (учень)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Contacts",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
+    "/messages/unread": {
+      "get": {
+        "description": "Кількість розмов із непрочитаними повідомленнями (дзвіночок).",
+        "operationId": "unread_messages_unread_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "conversations": 2
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadOut"
+                }
+              }
+            },
+            "description": "Успішна відповідь"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Недостатньо прав (учень)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unread",
+        "tags": [
+          "messages"
         ]
       }
     },

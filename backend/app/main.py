@@ -10,6 +10,7 @@ from app.api import (
     health,
     lessons,
     media,
+    messages,
     packs,
     privacy,
     push,
@@ -90,6 +91,7 @@ def create_app() -> FastAPI:
     app.include_router(test_analysis.router)
     app.include_router(wellbeing.router)
     app.include_router(privacy.router)
+    app.include_router(messages.router)
     return app
 
 
