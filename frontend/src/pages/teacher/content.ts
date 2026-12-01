@@ -256,7 +256,7 @@ export const teacherSettings = {
 export const sidebarNav: { id: NavId; label: string }[] = [
   { id: 'overview', label: 'Огляд' },
   { id: 'rollcall', label: 'Перекличка' },
-  { id: 'lessons', label: 'Уроки' },
+  { id: 'lessons', label: 'Конструктор уроків' },
   { id: 'messages', label: 'Повідомлення' },
   { id: 'schedule', label: 'Розклад' },
   { id: 'map', label: 'Мапа класу' },

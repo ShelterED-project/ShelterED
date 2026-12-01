@@ -15,7 +15,7 @@ const TITLES: Record<string, string> = {
   '/student/settings': 'Налаштування',
   '/shelter': 'Режим укриття',
   '/teacher': 'Огляд',
-  '/teacher/lessons': 'Уроки',
+  '/teacher/lessons': 'Конструктор уроків',
   '/teacher/rollcall': 'Перекличка',
   '/teacher/schedule': 'Розклад',
   '/teacher/map': 'Мапа класу',
