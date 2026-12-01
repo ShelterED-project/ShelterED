@@ -1,4 +1,5 @@
 import { skipToken } from '@reduxjs/toolkit/query/react'
+import iconFeedback from '@/assets/student/test-feedback.svg'
 import { shortDateLabel } from '@/shared/lib/date'
 import Markdown from '@/shared/ui/Markdown'
 import { feedbackText as t } from './content'
@@ -17,7 +18,10 @@ export default function TestFeedbackCard({ studentId, audience }: { studentId: s
 
   return (
     <section className={card}>
-      <h2 className={heading}>📝 {audience === 'parent' ? t.titleParent : t.title}</h2>
+      <h2 className={`flex items-center gap-2 ${heading}`}>
+        <img src={iconFeedback} alt="" width={24} height={24} className="shrink-0" />
+        {audience === 'parent' ? t.titleParent : t.title}
+      </h2>
       {query.isError ? (
         <p className="text-sm text-muted">{t.offline}</p>
       ) : query.isLoading ? null : items.length === 0 ? (
