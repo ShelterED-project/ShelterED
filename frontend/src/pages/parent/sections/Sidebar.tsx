@@ -3,6 +3,7 @@ import iconOverview from '@/assets/parent/nav-overview.svg'
 import iconProgress from '@/assets/parent/nav-progress.svg'
 import iconSettings from '@/assets/parent/nav-settings.svg'
 import { useCurrentUser } from '@/features/auth/useCurrentUser'
+import { useUnreadCount } from '@/features/messages/useUnreadCount'
 import AppSidebar from '@/shared/ui/AppSidebar'
 import { navRoutes, parentRole, sidebarNav } from '../content'
 import type { NavId } from '../content'
@@ -18,9 +19,10 @@ const items = sidebarNav.map((item) => ({ ...item, icon: icons[item.id], to: nav
 
 export default function Sidebar({ activeId = 'overview' }: { activeId?: NavId }) {
   const user = useCurrentUser()
+  const unread = useUnreadCount()
   return (
     <AppSidebar
-      items={items}
+      items={items.map((item) => (item.id === 'messages' ? { ...item, badge: unread } : item))}
       activeId={activeId}
       user={{ initials: user?.initials ?? '', name: user?.fullName ?? '', role: parentRole }}
     />

@@ -186,7 +186,7 @@ export const schoolSettings = {
   },
 }
 
-export type NavId = 'overview' | 'classes' | 'users' | 'alarms' | 'servers' | 'settings'
+export type NavId = 'overview' | 'classes' | 'users' | 'alarms' | 'messages' | 'servers' | 'settings'
 export type TabId = 'overview' | 'classes' | 'alarms' | 'more'
 
 export const navRoutes: Partial<Record<NavId | TabId, string>> = {
@@ -194,6 +194,7 @@ export const navRoutes: Partial<Record<NavId | TabId, string>> = {
   classes: '/admin/classes',
   users: '/admin/users',
   alarms: '/admin/alarms',
+  messages: '/admin/messages',
   settings: '/admin/settings',
   more: '/admin/users',
 }
@@ -203,6 +204,7 @@ export const sidebarNav: { id: NavId; label: string }[] = [
   { id: 'classes', label: 'Класи' },
   { id: 'users', label: 'Користувачі' },
   { id: 'alarms', label: 'Журнал тривог' },
+  { id: 'messages', label: 'Повідомлення' },
   { id: 'servers', label: 'Локальні сервери' },
   { id: 'settings', label: 'Налаштування школи' },
 ]

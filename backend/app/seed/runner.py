@@ -35,6 +35,7 @@ from app.core.security import hash_secret_async, verify_secret_async
 from app.core.storage import LocalMediaStorage, MediaStorage
 from app.models.alerts import AlertEvent
 from app.models.lessons import Card, Lesson, MediaAsset, Module, Question, Subject, Test
+from app.models.messages import Conversation, ConversationRead, Message
 from app.models.rollcall import RollCallSession, RollCallStatus
 from app.models.school import (
     ClassMembership,
@@ -298,6 +299,61 @@ async def _adult_users(
     return generated, True
 
 
+async def _seed_messages(session: AsyncSession, school_id: uuid.UUID) -> None:
+    """Демо-листування батьків з вчителем і адміністрацією. Час — відносно першого запуску
+    сіду; повторний запуск нічого не змінює (історичні записи)."""
+    now = dt.datetime.now(dt.UTC)
+    teachers = {k["key"]: sid("user", k["teacher"]["key"]) for k in c.CLASSES}
+    conversations, messages, reads = [], [], []
+    for parent_no, (kind, class_key), thread in c.MESSAGE_THREADS:
+        parent_id = sid("user", f"parent{parent_no}")
+        staff_id = teachers[class_key] if kind == "teacher" else sid("user", c.ADMIN["key"])
+        conv_id = sid("conversation", parent_no, kind, class_key)
+        last_read: dict[uuid.UUID, dt.datetime] = {}
+        for n, (who, minutes_ago, body) in enumerate(thread):
+            author = parent_id if who == "parent" else staff_id
+            at = now - dt.timedelta(minutes=minutes_ago)
+            messages.append(
+                {
+                    "id": sid("message", conv_id, n),
+                    "conversation_id": conv_id,
+                    "author_id": author,
+                    "body": body,
+                    "created_at": at,
+                }
+            )
+            last_read[author] = at
+        conversations.append(
+            {
+                "id": conv_id,
+                "school_id": school_id,
+                "parent_id": parent_id,
+                "kind": kind,
+                "teacher_id": staff_id if kind == "teacher" else None,
+                "last_message_at": messages[-1]["created_at"],
+            }
+        )
+        reads += [
+            {"conversation_id": conv_id, "user_id": user_id, "last_read_at": at}
+            for user_id, at in last_read.items()
+        ]
+    # Без цілі конфлікту: якщо для пари вже є справжня розмова (інший id), демо-розмову
+    # цієї пари пропускаємо, а не падаємо на частинному унікальному індексі.
+    await session.execute(pg_insert(Conversation).values(conversations).on_conflict_do_nothing())
+    seeded = set(
+        await session.scalars(
+            select(Conversation.id).where(Conversation.id.in_([r["id"] for r in conversations]))
+        )
+    )
+    await _insert_once(session, Message, [m for m in messages if m["conversation_id"] in seeded])
+    await _insert_once(
+        session,
+        ConversationRead,
+        [r for r in reads if r["conversation_id"] in seeded],
+        keys=("conversation_id", "user_id"),
+    )
+
+
 async def seed(
     session: AsyncSession,
     settings: Settings,
@@ -409,6 +465,7 @@ async def seed(
         ],
         keys=("parent_id", "child_id"),
     )
+    await _seed_messages(session, school_id)
 
     # ---------- предмети й розклад ----------
     await _upsert(

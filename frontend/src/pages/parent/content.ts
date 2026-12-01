@@ -92,9 +92,10 @@ export const rollCallLog = {
 }
 
 export const teacherMessage = {
-  title: 'Повідомлення від вчителя',
-  soon: 'Буде пізніше',
-  text: 'Чат із класним керівником зʼявиться в наступній версії.',
+  title: 'Повідомлення',
+  unread: (n: number) =>
+    `${n} ${pluralUk(n, ['розмова має', 'розмови мають', 'розмов мають'])} нові повідомлення від школи.`,
+  open: 'Відкрити',
 }
 
 export const visibility = {
@@ -152,6 +153,8 @@ export type TabId = 'overview' | 'progress' | 'chat' | 'more'
 export const navRoutes: Partial<Record<NavId | TabId, string>> = {
   overview: '/parent',
   progress: '/parent/progress',
+  messages: '/parent/messages',
+  chat: '/parent/messages',
   settings: '/parent/settings',
   more: '/parent/settings',
 }
@@ -159,13 +162,13 @@ export const navRoutes: Partial<Record<NavId | TabId, string>> = {
 export const sidebarNav: { id: NavId; label: string }[] = [
   { id: 'overview', label: 'Головна' },
   { id: 'progress', label: 'Прогрес дитини' },
-  { id: 'messages', label: 'Чат з вчителем' },
+  { id: 'messages', label: 'Повідомлення' },
   { id: 'settings', label: 'Налаштування' },
 ]
 
 export const mobileTabs: { id: TabId; label: string }[] = [
   { id: 'overview', label: 'Головна' },
   { id: 'progress', label: 'Прогрес дитини' },
-  { id: 'chat', label: 'Чат з вчителем' },
+  { id: 'chat', label: 'Повідомлення' },
   { id: 'more', label: 'Налаштування' },
 ]

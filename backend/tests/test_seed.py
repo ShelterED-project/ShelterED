@@ -10,6 +10,7 @@ from app.core.security import verify_secret
 from app.core.storage import LocalMediaStorage
 from app.models.alerts import AlertEvent
 from app.models.lessons import Card, Lesson, MediaAsset, Module, Question, Subject, Test
+from app.models.messages import Conversation, ConversationRead, Message
 from app.models.packs import KnowledgePack
 from app.models.push import PushSubscription
 from app.models.rollcall import RollCallSession, RollCallStatus
@@ -66,6 +67,9 @@ MODELS = [
     RollCallStatus,
     SyncEvent,
     KnowledgePack,
+    Conversation,
+    Message,
+    ConversationRead,
 ]
 
 
@@ -339,3 +343,15 @@ async def test_seed_media_and_extra_content(db_session, seed_storage, monkeypatc
     assert await counts(db_session) == before
     assert lost.is_file()
     assert len({p.name for p in seed_storage.root.rglob("*") if p.is_file()}) == len(sources)
+
+
+async def test_seeded_messages_leave_one_unread_for_parents(db_session) -> None:
+    from app.services import messages as messages_service
+
+    await seed(db_session, get_settings())
+    for n in (1, 2):
+        parent = await db_session.get(User, sid("user", f"parent{n}"))
+        assert await messages_service.unread_conversations(db_session, parent) == 1
+    teacher = await db_session.get(User, sid("user", content.CLASSES[0]["teacher"]["key"]))
+    assert await messages_service.unread_conversations(db_session, teacher) == 0
+    assert len(await messages_service.list_conversations(db_session, teacher)) == 1

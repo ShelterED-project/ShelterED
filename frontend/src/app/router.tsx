@@ -66,6 +66,7 @@ export const router = createBrowserRouter([
           { path: '/teacher/rollcall', lazy: page(() => import('@/pages/teacher/RollCallPage')) },
           { path: '/teacher/schedule', lazy: page(() => import('@/pages/teacher/SchedulePage')) },
           { path: '/teacher/map', lazy: page(() => import('@/pages/teacher/ClassMapPage')) },
+          { path: '/teacher/messages', lazy: page(() => import('@/pages/teacher/MessagesPage')) },
           { path: '/teacher/sync', lazy: page(() => import('@/pages/teacher/SyncPage')) },
           { path: '/teacher/settings', lazy: page(() => import('@/pages/teacher/SettingsPage')) },
         ],
@@ -75,6 +76,7 @@ export const router = createBrowserRouter([
         children: [
           { path: '/parent', lazy: page(() => import('@/pages/parent/ParentPage')) },
           { path: '/parent/progress', lazy: page(() => import('@/pages/parent/ParentProgressPage')) },
+          { path: '/parent/messages', lazy: page(() => import('@/pages/parent/ParentMessagesPage')) },
           { path: '/parent/settings', lazy: page(() => import('@/pages/parent/ParentSettingsPage')) },
         ],
       },
@@ -85,6 +87,7 @@ export const router = createBrowserRouter([
           { path: '/admin/classes', lazy: page(() => import('@/pages/admin/AdminClassesPage')) },
           { path: '/admin/users', lazy: page(() => import('@/pages/admin/AdminUsersPage')) },
           { path: '/admin/alarms', lazy: page(() => import('@/pages/admin/AdminAlarmsPage')) },
+          { path: '/admin/messages', lazy: page(() => import('@/pages/admin/MessagesPage')) },
           { path: '/admin/settings', lazy: page(() => import('@/pages/admin/AdminSettingsPage')) },
         ],
       },

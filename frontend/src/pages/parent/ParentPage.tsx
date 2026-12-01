@@ -1,12 +1,12 @@
-import iconMessages from '@/assets/parent/nav-messages.svg'
 import iconProgress from '@/assets/parent/nav-progress.svg'
 import { useChildDashboard } from '@/features/parent/useChildDashboard'
 import { useParentChildren } from '@/features/parent/useParentChildren'
 import ComingSoonCard from '@/shared/ui/ComingSoonCard'
-import { loading, offline, rollCallLog, teacherMessage } from './content'
+import { loading, offline, rollCallLog } from './content'
 import Homework from './sections/Homework'
 import Kpis from './sections/Kpis'
 import LinkChild from './sections/LinkChild'
+import MessagesCard from './sections/MessagesCard'
 import MobileGreeting from './sections/MobileGreeting'
 import MobileHeader from './sections/MobileHeader'
 import MobileTabs from './sections/MobileTabs'
@@ -64,12 +64,7 @@ export default function ParentPage() {
               <div className="flex flex-col gap-5 md:gap-6 xl:flex-row">
                 <div className="flex flex-col gap-5 md:gap-6 xl:min-w-0 xl:flex-1">
                   <ComingSoonCard title={rollCallLog.title} soon={rollCallLog.soon} text={rollCallLog.text} icon={iconProgress} />
-                  <ComingSoonCard
-                    title={teacherMessage.title}
-                    soon={teacherMessage.soon}
-                    text={teacherMessage.text}
-                    icon={iconMessages}
-                  />
+                  <MessagesCard />
                   <LinkChild onLinked={select} />
                 </div>
                 <Visibility className="xl:w-[400px] xl:shrink-0" />

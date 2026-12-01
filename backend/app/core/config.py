@@ -192,6 +192,9 @@ class Settings(BaseSettings):
     # Імпорт медіа з Wikimedia Commons (`POST /media/import/commons`) — на вчителя.
     rate_limit_commons_import: int = 30
     rate_limit_commons_import_window_s: int = 600
+    # Повідомлення батькам / вчителям / адміністрації (`POST /messages`) — на автора.
+    rate_limit_messages: int = 20
+    rate_limit_messages_window_s: int = 60
 
     # AI-сервіс (ШІ-репетитор, docs/ai-contract.md): `POST {AI_SERVICE_URL}/ai/v1/chat` із
     # заголовком `X-Internal-Key`. Порожня адреса — репетитор вимкнений (503 AI_UNAVAILABLE,

@@ -1,5 +1,6 @@
 import iconChevron from '@/assets/parent/chevron-down.svg'
 import { useCurrentUser } from '@/features/auth/useCurrentUser'
+import MessagesBell from '@/features/messages/MessagesBell'
 import Brand from '@/shared/ui/Brand'
 import { useTeacherRollCall } from '@/features/teacher/useTeacherRollCall'
 import { greeting, greetingSubtitle, teacherRole } from '../content'
@@ -41,6 +42,7 @@ export default function TeacherHeader() {
           />
         </div>
         <ManualAlarm />
+        <MessagesBell to="/teacher/messages" />
         {/* Планшет: меню вузьке й без імені, тож хто увійшов — тут. На десктопі ім'я є в меню. */}
         {user && (
           <div className="hidden items-center gap-3 md:flex xl:hidden">
