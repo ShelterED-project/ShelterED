@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     refresh_reuse_grace_seconds: int = 300
     auth_code_ttl_s: int = 60
     parent_link_code_ttl_days: int = 7
+    # Скільки дорослих можна прив'язати до однієї дитини; більше — через вчителя.
+    parent_link_max_adults: int = 5
     # Дозволені client_id для OAuth 2.0 PKCE (PWA).
     oauth_client_ids: list[str] = ["sheltered-pwa"]
     # Дозволені `redirect_uri` (точний збіг). Код повертається в тілі відповіді, а не

@@ -464,7 +464,13 @@ async def create_parent_link_code(
     return code, expires_at
 
 
-async def link_parent(session: AsyncSession, parent: User, raw_code: str) -> User:
+async def link_parent(
+    session: AsyncSession,
+    parent: User,
+    raw_code: str,
+    settings: Settings,
+    relation: str | None = None,
+) -> User:
     row = await session.scalar(
         select(ParentLinkCode)
         .where(ParentLinkCode.code_hash == hash_token(normalize_link_code(raw_code)))
@@ -481,13 +487,48 @@ async def link_parent(session: AsyncSession, parent: User, raw_code: str) -> Use
     child = await session.get(User, row.child_id)
     if child is None or not child.is_active:
         raise invalid
-    if await session.get(ParentChild, (parent.id, child.id)) is None:
-        session.add(ParentChild(parent_id=parent.id, child_id=child.id))
+    link = await session.get(ParentChild, (parent.id, child.id))
+    if link is None:
+        # Межа: масове прив'язування чужих людей не лишиться непоміченим. Код не згорає.
+        linked = await session.scalar(
+            select(func.count()).select_from(ParentChild).where(ParentChild.child_id == child.id)
+        )
+        if linked >= settings.parent_link_max_adults:
+            raise AppError(
+                "GUARDIAN_LIMIT",
+                "Too many adults linked to this child",
+                status_code=409,
+                details={"limit": settings.parent_link_max_adults},
+            )
+        session.add(ParentChild(parent_id=parent.id, child_id=child.id, relation=relation))
+    elif relation is not None:
+        link.relation = relation
     if row.used_at is None:
         row.used_at = _now()
         row.used_by = parent.id
     await session.commit()
     return child
+
+
+async def list_guardians(session: AsyncSession, child: User) -> list[tuple[User, ParentChild]]:
+    """Дорослі, прив'язані до дитини, у порядку прив'язки."""
+    rows = await session.execute(
+        select(User, ParentChild)
+        .join(ParentChild, ParentChild.parent_id == User.id)
+        .where(ParentChild.child_id == child.id)
+        .order_by(ParentChild.linked_at, User.id)
+    )
+    return [(parent, link) for parent, link in rows]
+
+
+async def unlink_guardian(session: AsyncSession, child: User, parent_id: uuid.UUID) -> None:
+    """Відв'язує дорослого від дитини. Ідемпотентно: неіснуючий зв'язок — нічого не робить."""
+    await session.execute(
+        delete(ParentChild).where(
+            ParentChild.child_id == child.id, ParentChild.parent_id == parent_id
+        )
+    )
+    await session.commit()
 
 
 async def list_parent_children(

@@ -105,6 +105,6 @@ export const baseApi = createApi({
   // Теги кешу: після змін уроку у вчителя оновлюються список уроків, відкритий урок і розклад;
   // після привʼязки дитини — список дітей батьків; після змін адміна — класи й користувачі;
   // після відправки чи прочитання повідомлення — розмови й лічильник непрочитаного.
-  tagTypes: ['Lesson', 'LessonList', 'Schedule', 'Children', 'Classes', 'Users', 'School', 'Conversations', 'Unread'],
+  tagTypes: ['Lesson', 'LessonList', 'Schedule', 'Children', 'Classes', 'Users', 'School', 'Conversations', 'Unread', 'Guardians'],
   endpoints: () => ({}),
 })

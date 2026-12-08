@@ -11,6 +11,7 @@ const messages: Record<string, string> = {
   INVALID_REQUEST: 'Некоректний запит',
   INVALID_JOIN_CODE: 'Невірний код класу',
   INVALID_LINK_CODE: 'Невірний або прострочений код',
+  GUARDIAN_LIMIT: 'До дитини вже привʼязано 5 дорослих. Зверніться до вчителя',
   EMAIL_TAKEN: 'Користувач з такою поштою вже існує',
   CLASS_NAME_TAKEN: 'Клас з такою назвою в цьому навчальному році вже є',
   CLASS_NOT_EMPTY: 'У класі є учні: видалити можна лише порожній клас',

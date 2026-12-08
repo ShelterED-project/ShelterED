@@ -207,10 +207,18 @@ class ParentLinkCodeResponse(BaseModel):
     )
 
 
+# Ким дорослий доводиться дитині (CHECK `ck_parent_child_relation`).
+ParentRelation = Literal["mother", "father", "grandparent", "sibling", "guardian", "other"]
+
+
 class ParentLinkRequest(BaseModel):
     code: str = Field(min_length=1, max_length=32)
+    # Повторний виклик з тим самим кодом оновлює це поле.
+    relation: ParentRelation | None = None
 
-    model_config = ConfigDict(json_schema_extra={"examples": [{"code": "P4Q7Z2"}]})
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"code": "P4Q7Z2", "relation": "mother"}]}
+    )
 
 
 class ParentLinkResponse(BaseModel):
@@ -243,6 +251,33 @@ class ParentChildOut(BaseModel):
                     "last_name": "Петренко",
                     "class_id": "0192f0a0-0000-7000-8000-0000000000c1",
                     "class_name": "5-А",
+                }
+            ]
+        }
+    )
+
+
+class GuardianOut(BaseModel):
+    """Дорослий, прив'язаний до дитини."""
+
+    parent_id: uuid.UUID
+    display_name: str
+    last_name: str | None
+    # Лише для вчителя й адміністрації; іншим батькам дитини — null.
+    email: str | None
+    relation: ParentRelation | None
+    linked_at: dt.datetime
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "parent_id": USER_ID,
+                    "display_name": "Марія",
+                    "last_name": "Петренко",
+                    "email": "maria@example.com",
+                    "relation": "mother",
+                    "linked_at": "2026-12-01T09:00:00Z",
                 }
             ]
         }

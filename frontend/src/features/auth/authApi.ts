@@ -1,3 +1,4 @@
+import type { ParentRelation } from '@/features/school/schoolApi'
 import { baseApi } from '@/shared/api/baseApi'
 import type {
   AdminCreateUserRequest,
@@ -32,9 +33,10 @@ export const authApi = baseApi.injectEndpoints({
       query: (body) => ({ url: '/admin/users', method: 'POST', body }),
       invalidatesTags: ['Users'],
     }),
-    parentLink: build.mutation<ParentLinkResponse, { code: string }>({
+    // Повтор з тим самим кодом ідемпотентний і оновлює relation.
+    parentLink: build.mutation<ParentLinkResponse, { code: string; relation?: ParentRelation }>({
       query: (body) => ({ url: '/parent/link', method: 'POST', body }),
-      invalidatesTags: ['Children'],
+      invalidatesTags: ['Children', 'Guardians'],
     }),
     studentJoin: build.mutation<TokenResponse, StudentJoinRequest>({
       query: (body) => ({ url: '/auth/student/join', method: 'POST', body }),

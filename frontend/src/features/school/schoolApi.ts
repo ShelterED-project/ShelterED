@@ -1,6 +1,7 @@
 import { baseApi } from '@/shared/api/baseApi'
 
-// Учні класу для вчителя класу й адміна школи: список, скидання PIN, код привʼязки батьків.
+// Учні класу для вчителя класу й адміна школи: список, скидання PIN, код привʼязки батьків,
+// дорослі з доступом до дитини.
 
 export interface ClassStudent {
   student_id: string
@@ -12,6 +13,21 @@ export interface ParentLinkCode {
   /** Одноразовий код, батьки вводять його в кабінеті */
   code: string
   expires_at: string
+}
+
+/** Ким дорослий доводиться дитині (вказують батьки під час привʼязки) */
+export type ParentRelation = 'mother' | 'father' | 'grandparent' | 'sibling' | 'guardian' | 'other'
+
+/** Дорослий, привʼязаний до дитини (GET /students/{id}/guardians) */
+export interface Guardian {
+  parent_id: string
+  display_name: string
+  last_name: string | null
+  /** Лише для вчителя й адміністрації; іншим батькам — null */
+  email: string | null
+  /** null — привʼязано до появи поля */
+  relation: ParentRelation | null
+  linked_at: string
 }
 
 export const schoolApi = baseApi.injectEndpoints({
@@ -30,7 +46,23 @@ export const schoolApi = baseApi.injectEndpoints({
     createParentLinkCode: build.mutation<ParentLinkCode, string>({
       query: (studentId) => ({ url: `/students/${studentId}/parent-link-codes`, method: 'POST' }),
     }),
+    // Бачать вчитель класу, адмін школи й батьки цієї дитини.
+    guardians: build.query<Guardian[], string>({
+      query: (studentId) => `/students/${studentId}/guardians`,
+      providesTags: (_result, _error, studentId) => [{ type: 'Guardians', id: studentId }],
+    }),
+    // Відвʼязує вчитель класу або адмін; ідемпотентно. Users: список батьків в адмінці.
+    unlinkGuardian: build.mutation<void, { studentId: string; parentId: string }>({
+      query: ({ studentId, parentId }) => ({ url: `/students/${studentId}/guardians/${parentId}`, method: 'DELETE' }),
+      invalidatesTags: (_result, _error, { studentId }) => [{ type: 'Guardians', id: studentId }, 'Users'],
+    }),
   }),
 })
 
-export const { useClassStudentsQuery, useResetStudentPinMutation, useCreateParentLinkCodeMutation } = schoolApi
+export const {
+  useClassStudentsQuery,
+  useResetStudentPinMutation,
+  useCreateParentLinkCodeMutation,
+  useGuardiansQuery,
+  useUnlinkGuardianMutation,
+} = schoolApi

@@ -11,6 +11,7 @@ from app.api.deps import (
     AccessibleStudent,
     Admin,
     CurrentUser,
+    GuardiansStudent,
     Limiter,
     Parent,
     Session,
@@ -26,6 +27,7 @@ from app.schemas.auth import (
     AdminParentOut,
     AuthorizeRequest,
     AuthorizeResponse,
+    GuardianOut,
     LogoutRequest,
     MeOut,
     ParentChildOut,
@@ -328,6 +330,7 @@ async def create_parent_link_code(
     response_model=ParentLinkResponse,
     responses={
         400: {"model": ErrorResponse, "description": "INVALID_LINK_CODE"},
+        409: {"model": ErrorResponse, "description": "GUARDIAN_LIMIT"},
         **R401,
         **R403,
         **R429,
@@ -341,7 +344,9 @@ async def parent_link(
     settings: SettingsDep,
     limiter: Limiter,
 ):
-    """Прив'язує батьків до дитини за кодом від вчителя. Повторний виклик ідемпотентний.
+    """Прив'язує батьків до дитини за кодом від вчителя. Повторний виклик ідемпотентний
+    (і оновлює `relation`). До дитини можна прив'язати щонайбільше `PARENT_LINK_MAX_ADULTS`
+    дорослих (5): понад це — 409 `GUARDIAN_LIMIT`, код не згорає.
     Невдалі коди обмежені на акаунт батьків і на IP (`RATE_LIMIT_PARENT_LINK*` за
     `RATE_LIMIT_WINDOW_S`); понад ліміт — 429 з `Retry-After`."""
     window = settings.rate_limit_window_s
@@ -352,12 +357,49 @@ async def parent_link(
     child = await _limited(
         limiter,
         rules,
-        lambda: service.link_parent(session, parent, body.code),
+        lambda: service.link_parent(session, parent, body.code, settings, body.relation),
         failed={"INVALID_LINK_CODE"},
     )
     return ParentLinkResponse(
         child_id=child.id, display_name=child.display_name, last_name=child.last_name
     )
+
+
+@router.get(
+    "/students/{student_id}/guardians",
+    response_model=list[GuardianOut],
+    responses={**R401, **R403, **R404},
+)
+async def student_guardians(
+    user: CurrentUser, student: GuardiansStudent, session: Session
+) -> list[GuardianOut]:
+    """Дорослі, прив'язані до дитини, у порядку прив'язки. Бачать вчитель класу, адмін школи й
+    батьки цієї дитини; email — лише вчитель і адміністрація."""
+    staff = user.role in ("teacher", "admin")
+    return [
+        GuardianOut(
+            parent_id=parent.id,
+            display_name=parent.display_name,
+            last_name=parent.last_name,
+            email=parent.email if staff else None,
+            relation=link.relation,
+            linked_at=link.linked_at,
+        )
+        for parent, link in await service.list_guardians(session, student)
+    ]
+
+
+@router.delete(
+    "/students/{student_id}/guardians/{parent_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={**R401, **R403, **R404},
+)
+async def unlink_guardian(
+    staff: Staff, student: AccessibleStudent, parent_id: uuid.UUID, session: Session
+) -> Response:
+    """Відв'язує дорослого від дитини (вчитель класу або адмін школи). Ідемпотентно."""
+    await service.unlink_guardian(session, student, parent_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/parent/children", response_model=list[ParentChildOut], responses={**R401, **R403})

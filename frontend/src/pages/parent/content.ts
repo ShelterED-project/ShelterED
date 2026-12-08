@@ -80,6 +80,9 @@ export const linkChild = {
   emptyText: 'Щоб бачити статус безпеки й прогрес, введіть код, який дав класний керівник.',
   placeholder: 'Код від вчителя',
   required: 'Введіть код від вчителя',
+  relation: 'Ким ви доводитеся дитині',
+  relationRequired: 'Оберіть, ким ви доводитеся дитині',
+  relationPlaceholder: 'Ким ви доводитеся дитині?',
   submit: 'Додати',
   submitting: 'Перевіряємо…',
   added: (name: string) => `Дитину ${name} додано.`,
@@ -145,6 +148,8 @@ export const progressPage = {
 export const parentSettings = {
   childrenTitle: 'Мої діти',
   noChildren: 'Дітей ще не додано.',
+  access: 'Доступ до дитини мають',
+  accessNote: 'Якщо тут є незнайомі люди, зверніться до класного керівника: він може їх відвʼязати.',
 }
 
 export type NavId = 'overview' | 'progress' | 'messages' | 'settings'

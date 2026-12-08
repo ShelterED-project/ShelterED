@@ -233,6 +233,8 @@ export const teacherSettings = {
     title: (className: string) => `Учні класу · ${className}`,
     text: 'Код для батьків одноразовий і діє 7 днів: батьки вводять його в «Налаштування → Додати дитину». Скинутий PIN учень задасть заново при наступному вході.',
     parentCode: 'Код для батьків',
+    guardians: 'Дорослі',
+    guardiansTitle: 'Мають доступ до дитини',
     resetPin: 'Скинути PIN',
     confirmReset: (name: string) => `Скинути PIN для ${name}? Учень задасть новий при наступному вході.`,
     pinReset: 'PIN скинуто: учень задасть новий під час входу',

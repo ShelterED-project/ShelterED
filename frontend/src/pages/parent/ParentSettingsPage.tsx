@@ -1,4 +1,6 @@
+import { useCurrentUser } from '@/features/auth/useCurrentUser'
 import { childLabel, useParentChildren } from '@/features/parent/useParentChildren'
+import Guardians from '@/features/school/Guardians'
 import { settingsTitle } from '@/pages/settings/content'
 import DeviceCard from '@/pages/settings/sections/DeviceCard'
 import ProfileCard from '@/pages/settings/sections/ProfileCard'
@@ -13,6 +15,7 @@ import TopBar from './sections/TopBar'
 
 export default function ParentSettingsPage() {
   const { children, selected, select } = useParentChildren()
+  const me = useCurrentUser()
 
   return (
     <div className="flex min-h-screen">
@@ -34,13 +37,18 @@ export default function ParentSettingsPage() {
                     {children.map((child, i) => (
                       <li
                         key={child.child_id}
-                        className={`py-3 text-[15px] font-semibold text-parchment ${i > 0 ? 'border-t border-line-soft' : ''}`}
+                        className={`flex flex-col gap-2 py-3 ${i > 0 ? 'border-t border-line-soft' : ''}`}
                       >
-                        {childLabel(child)}
+                        <p className="text-[15px] font-semibold text-parchment">{childLabel(child)}</p>
+                        <div className="rounded-lg bg-surface-2 px-3 py-2">
+                          <p className="text-xs font-semibold text-muted">{t.access}</p>
+                          <Guardians studentId={child.child_id} meId={me?.id} />
+                        </div>
                       </li>
                     ))}
                   </ul>
                 )}
+                {children.length > 0 && <p className="text-xs text-dim">{t.accessNote}</p>}
               </section>
               <LinkChild onLinked={select} />
             </div>

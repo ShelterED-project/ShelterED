@@ -10,6 +10,7 @@ import {
   useCreateParentLinkCodeMutation,
   useResetStudentPinMutation,
 } from '@/features/school/schoolApi'
+import Guardians from '@/features/school/Guardians'
 import type { ParentLinkCode } from '@/features/school/schoolApi'
 import { requestSync } from '@/features/sync/syncOutbox'
 import { useConnection } from '@/features/sync/useConnection'
@@ -153,6 +154,7 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
   const [notes, setNotes] = useState<Record<string, StudentNote>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [guardiansOf, setGuardiansOf] = useState<string | null>(null)
   const { copied, copy } = useCopy()
 
   const run = async (key: string, studentId: string, action: () => Promise<StudentNote>) => {
@@ -215,8 +217,16 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
                   </p>
                 )}
               </div>
-              {/* На телефоні кнопки переносяться під імʼя, щоб не тиснути його. */}
-              <div className="flex w-full gap-2 pl-12 sm:w-auto sm:pl-0">
+              {/* Кнопки під імʼям: у колонці налаштувань три кнопки поруч стискають імʼя. */}
+              <div className="flex w-full flex-wrap gap-2 pl-12">
+                <button
+                  type="button"
+                  aria-expanded={guardiansOf === student.student_id}
+                  onClick={() => setGuardiansOf((id) => (id === student.student_id ? null : student.student_id))}
+                  className={`${smallButton} h-9 text-xs`}
+                >
+                  {t.students.guardians}
+                </button>
                 {code ? (
                   <button
                     type="button"
@@ -248,6 +258,12 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
                   {t.students.resetPin}
                 </button>
               </div>
+              {guardiansOf === student.student_id && (
+                <div className="ml-12 w-[calc(100%-3rem)] rounded-lg bg-surface-2 px-3 py-2">
+                  <p className="text-xs font-semibold text-muted">{t.students.guardiansTitle}</p>
+                  <Guardians studentId={student.student_id} canUnlink />
+                </div>
+              )}
             </li>
           )
         })}
