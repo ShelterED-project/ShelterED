@@ -163,6 +163,7 @@ def teacher_dashboard(request: Request, msg: str | None = None, db: Session = De
             "msg": msg,
             "student_url": config.STUDENT_URL,
             "cloud_url": config.CLOUD_API_URL,
+            "lan_url": f"http://{config.HOTSPOT_HOST}:{config.LOCAL_PORT}",
             "status_labels": STATUS_LABELS,
             "sync_labels": SYNC_LABELS,
         },

@@ -161,6 +161,15 @@
             Очікують відправки: {{ counts.pending }}{% if counts.rejected %}, відхилено: {{ counts.rejected }}{% endif %}.
             {% if state.last_sync_error %}<div class="error">Помилка синхронізації: {{ state.last_sync_error }}</div>{% endif %}
         </div>
+
+    <!-- Адреса для учнів у мережі укриття -->
+    <div class="panel" style="text-align:center;">
+        <div class="muted">Адреса для учнів (у Wi-Fi ноутбука):</div>
+        <div style="font-size:26px; font-weight:bold; color:#fbbf24; margin-top:8px;">
+            {{ lan_url }}
+        </div>
+    </div>
+
         {% if state.connected %}
             <form action="/teacher/sync" method="post" style="margin-top: 12px;">
                 <button type="submit" class="btn-refresh btn-secondary">Синхронізувати зараз</button>
