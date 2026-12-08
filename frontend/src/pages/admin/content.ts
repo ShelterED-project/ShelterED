@@ -55,7 +55,7 @@ export const users = {
   summary: (n: number) => `${n} ${pluralUk(n, ['вчитель', 'вчителі', 'вчителів'])}`,
   empty: 'Вчителів ще немає.',
   all: 'Усі користувачі',
-  invite: 'Запросити вчителя',
+  invite: 'Додати користувача',
 }
 
 export const roleLabels: Record<ListedRole, string> = {

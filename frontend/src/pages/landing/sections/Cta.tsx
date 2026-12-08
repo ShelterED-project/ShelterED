@@ -14,7 +14,7 @@ export default function Cta() {
             Запаліть перший урок у своєму класі
           </h2>
           <p className="mt-2 text-base leading-[26px] text-muted">
-            Підключення займає кілька хвилин: вчитель створює клас, учні входять за кодом.
+            Підключення займає кілька хвилин: адміністрація створює клас, учні входять за кодом.
           </p>
         </div>
         <div className="flex w-full flex-col gap-3 sm:w-auto">

@@ -115,7 +115,7 @@ export const progressPage = {
   lessons: {
     title: 'Уроки дитини',
     empty: 'Дитина ще не проходила уроків.',
-    modules: (done: number, total: number) => `${done} з ${total} ${pluralUk(total, ['модуль', 'модулі', 'модулів'])}`,
+    modules: (done: number, total: number) => `${done} з ${total} ${pluralUk(total, ['модуля', 'модулів', 'модулів'])}`,
     minutes: (n: number) => `${n} хв`,
   },
   tests: {
