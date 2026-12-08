@@ -1,4 +1,8 @@
+import { schedule as scheduleEdit } from '@/features/schedule/content'
+import { useDeleteExtraLessonMutation } from '@/features/schedule/scheduleApi'
+import TeacherExtraLesson from '@/features/schedule/TeacherExtraLesson'
 import { useTeacherSchedule } from '@/features/teacher/useTeacherSchedule'
+import { useConfirm } from '@/shared/ui/useConfirm'
 import { schedule, schedulePage } from './content'
 import ScheduleList from './sections/ScheduleList'
 import TeacherHeader from './sections/TeacherHeader'
@@ -16,10 +20,18 @@ function dayLabel(date: string): string {
 }
 
 export default function SchedulePage() {
-  const { days, isLoading, isOffline } = useTeacherSchedule(schedulePage.days)
+  const { classId, days, isLoading, isOffline } = useTeacherSchedule(schedulePage.days)
+  const [removeExtra, removeState] = useDeleteExtraLessonMutation()
+  const [confirm, dialog] = useConfirm()
+
+  async function onRemove(extraId: string, title: string) {
+    if (!classId || !(await confirm(scheduleEdit.confirmRemove(title)))) return
+    void removeExtra({ classId, extraId }).catch(() => undefined)
+  }
 
   return (
     <div className="flex min-h-screen">
+      {dialog}
       <TeacherSidebar activeId="schedule" />
       <div className="flex min-w-0 flex-1 flex-col">
         <TeacherHeader />
@@ -50,6 +62,21 @@ export default function SchedulePage() {
                   ) : (
                     <p className="text-sm text-dim">{schedulePage.noLessons}</p>
                   )}
+                  {/* Власні додаткові уроки (назву знаємо лише для своїх) можна прибрати. */}
+                  {day.rows
+                    .filter((row) => row.kind === 'extra' && row.overrideId && row.lessonTitle)
+                    .map((row) => (
+                      <button
+                        key={row.key}
+                        type="button"
+                        disabled={removeState.isLoading}
+                        onClick={() => void onRemove(row.overrideId!, row.lessonTitle!)}
+                        className="self-start rounded text-xs font-semibold text-danger hover:underline focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none disabled:opacity-60"
+                      >
+                        {scheduleEdit.remove}: {row.lessonTitle}
+                      </button>
+                    ))}
+                  {classId && <TeacherExtraLesson classId={classId} date={day.date} />}
                 </section>
               ))}
             </div>
