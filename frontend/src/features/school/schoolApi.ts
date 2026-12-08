@@ -7,6 +7,8 @@ export interface ClassStudent {
   student_id: string
   display_name: string
   last_name: string | null
+  /** false — доступ вимкнено (фейковий учень): не входить, не потрапляє в перекличку */
+  is_active: boolean
 }
 
 export interface ParentLinkCode {
@@ -34,6 +36,16 @@ export const schoolApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     classStudents: build.query<ClassStudent[], string>({
       query: (classId) => `/classes/${classId}/students`,
+      providesTags: (_result, _error, classId) => [{ type: 'ClassStudents', id: classId }],
+    }),
+    // Вимкнення обриває сесії учня; учень лишається в списку класу, щоб повернути доступ.
+    setStudentActive: build.mutation<void, { classId: string; studentId: string; isActive: boolean }>({
+      query: ({ classId, studentId, isActive }) => ({
+        url: `/classes/${classId}/students/${studentId}`,
+        method: 'PATCH',
+        body: { is_active: isActive },
+      }),
+      invalidatesTags: (_result, _error, { classId }) => [{ type: 'ClassStudents', id: classId }, 'Users'],
     }),
     // Наступний вхід учня задасть новий PIN; усі його сесії перестають діяти.
     resetStudentPin: build.mutation<void, { classId: string; studentId: string }>({
@@ -65,4 +77,5 @@ export const {
   useCreateParentLinkCodeMutation,
   useGuardiansQuery,
   useUnlinkGuardianMutation,
+  useSetStudentActiveMutation,
 } = schoolApi

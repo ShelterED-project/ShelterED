@@ -136,6 +136,8 @@ class UserOut(BaseModel):
     display_name: str
     last_name: str | None
     school_id: uuid.UUID | None
+    # false — доступ вимкнено адміністрацією (вхід і всі сесії не діють).
+    is_active: bool = True
 
     model_config = ConfigDict(
         from_attributes=True,
@@ -173,6 +175,33 @@ class MeOut(UserOut):
                 }
             ]
         },
+    )
+
+
+class AccountActiveRequest(BaseModel):
+    """Увімкнути або вимкнути доступ. Вимкнення одразу обриває всі сесії користувача."""
+
+    is_active: bool
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"is_active": False}]})
+
+
+class AdminSetPasswordRequest(BaseModel):
+    """Новий пароль дорослого від адміністрації (забув пароль); передається людині вручну."""
+
+    password: str = Field(min_length=8, max_length=128)
+
+    model_config = ConfigDict(json_schema_extra={"examples": [{"password": "new-secret-1"}]})
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{"current_password": "old-secret-1", "new_password": "new-secret-1"}]
+        }
     )
 
 

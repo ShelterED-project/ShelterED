@@ -406,6 +406,31 @@ async def reset_student_pin(
     await session.commit()
 
 
+async def set_student_active(
+    session: AsyncSession, klass: SchoolClass, student_id: uuid.UUID, active: bool
+) -> None:
+    """Вчитель класу або адмін вимикає (фейковий учень) чи вмикає доступ учня. Вимкнення
+    обриває всі сесії; учень лишається в класі, щоб доступ можна було повернути."""
+    student = await session.scalar(
+        select(User)
+        .join(ClassMembership, ClassMembership.user_id == User.id)
+        .where(
+            User.id == student_id,
+            User.role == "student",
+            ClassMembership.class_id == klass.id,
+            ClassMembership.member_role == "student",
+        )
+        .with_for_update(key_share=True, of=User)
+    )
+    if student is None:
+        raise AppError("NOT_FOUND", "Student not found in this class", status_code=404)
+    if student.is_active != active:
+        student.is_active = active
+        if not active:
+            await revoke_all_sessions(session, student)
+    await session.commit()
+
+
 # ---------- акаунти дорослих ----------
 
 
@@ -442,6 +467,62 @@ async def create_account(
             raise
         raise _email_taken() from exc
     return user
+
+
+async def school_user(session: AsyncSession, admin: User, user_id: uuid.UUID) -> User:
+    """Користувач, яким керує адмін: зі своєї школи, а батьки — створені школою або прив'язані
+    до її учнів. Чужий чи неіснуючий — однаково 404."""
+    user = await session.get(User, user_id)
+    if user is not None and admin.school_id is not None:
+        if user.school_id == admin.school_id:
+            return user
+        if user.role == "parent":
+            if user.created_by_school_id == admin.school_id:
+                return user
+            linked = await session.scalar(
+                select(ParentChild.parent_id)
+                .join(User, User.id == ParentChild.child_id)
+                .where(ParentChild.parent_id == user.id, User.school_id == admin.school_id)
+                .limit(1)
+            )
+            if linked is not None:
+                return user
+    raise AppError("NOT_FOUND", "User not found", status_code=404)
+
+
+async def set_user_active(session: AsyncSession, admin: User, user: User, active: bool) -> User:
+    """Увімкнути чи вимкнути доступ. Себе вимкнути не можна (школа лишилася б без входу)."""
+    if user.id == admin.id:
+        raise AppError("CANNOT_CHANGE_SELF", "Admins cannot deactivate themselves", 409)
+    if user.is_active != active:
+        user.is_active = active
+        if not active:
+            await revoke_all_sessions(session, user)
+    await session.commit()
+    return user
+
+
+async def set_password(session: AsyncSession, user: User, password: str) -> None:
+    """Новий пароль дорослого від адміністрації: усі сесії обриваються."""
+    if user.role == "student":
+        raise AppError("STUDENT_HAS_NO_PASSWORD", "Students sign in with a PIN", 422)
+    user.password_hash = await hash_secret_async(password)
+    await revoke_all_sessions(session, user)
+    await session.commit()
+
+
+async def change_password(
+    session: AsyncSession, user: User, current: str, new: str, settings: Settings
+) -> TokenResponse:
+    """Зміна власного пароля дорослим. Решта сесій (інші пристрої) обриваються, цей пристрій
+    отримує нову пару токенів."""
+    if user.role == "student" or not await verify_secret_async(current, user.password_hash):
+        raise AppError("WRONG_PASSWORD", "Current password is wrong", status_code=400)
+    user.password_hash = await hash_secret_async(new)
+    await revoke_all_sessions(session, user)
+    tokens, _ = await issue_tokens(session, user, settings)
+    await session.commit()
+    return tokens
 
 
 # ---------- прив'язка батьків ----------

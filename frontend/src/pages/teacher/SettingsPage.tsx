@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useClassesQuery } from '@/features/teacher/teacherApi'
 import { settingsTitle } from '@/pages/settings/content'
+import ChangePasswordCard from '@/pages/settings/sections/ChangePasswordCard'
 import { card, heading } from '@/pages/settings/sections/styles'
 import { navRoutes, sidebarNav, teacherSettings as t } from './content'
 import {
@@ -61,6 +62,7 @@ export default function SettingsPage() {
               <ClassesSection classes={classes} activeId={active?.id ?? null} onSelect={setSelected} />
               <AlarmSection />
               <DeviceSection />
+              <ChangePasswordCard />
             </div>
             <div className="flex flex-col gap-5 xl:gap-6">
               {active && <StudentsSection key={active.id} klass={active} />}

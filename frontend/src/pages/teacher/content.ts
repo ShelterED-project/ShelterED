@@ -235,6 +235,11 @@ export const teacherSettings = {
     parentCode: 'Код для батьків',
     guardians: 'Дорослі',
     guardiansTitle: 'Мають доступ до дитини',
+    deactivate: 'Вимкнути доступ',
+    activate: 'Увімкнути доступ',
+    inactive: 'доступ вимкнено',
+    confirmDeactivate: (name: string) =>
+      `Вимкнути доступ для ${name}? Учень не зможе увійти й не потрапить у перекличку. Увімкнути можна будь-коли.`,
     resetPin: 'Скинути PIN',
     confirmReset: (name: string) => `Скинути PIN для ${name}? Учень задасть новий при наступному вході.`,
     pinReset: 'PIN скинуто: учень задасть новий під час входу',

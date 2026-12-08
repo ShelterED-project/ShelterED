@@ -34,6 +34,10 @@ export const authApi = baseApi.injectEndpoints({
       invalidatesTags: ['Users'],
     }),
     // Повтор з тим самим кодом ідемпотентний і оновлює relation.
+    // Зміна власного пароля: сесії на інших пристроях обриваються, тут — нова пара токенів.
+    changePassword: build.mutation<TokenResponse, { current_password: string; new_password: string }>({
+      query: (body) => ({ url: '/auth/password', method: 'POST', body }),
+    }),
     parentLink: build.mutation<ParentLinkResponse, { code: string; relation?: ParentRelation }>({
       query: (body) => ({ url: '/parent/link', method: 'POST', body }),
       invalidatesTags: ['Children', 'Guardians'],
@@ -52,5 +56,6 @@ export const {
   useFetchMeMutation,
   useCreateUserMutation,
   useParentLinkMutation,
+  useChangePasswordMutation,
   useStudentJoinMutation,
 } = authApi

@@ -9,6 +9,7 @@ import {
   useClassStudentsQuery,
   useCreateParentLinkCodeMutation,
   useResetStudentPinMutation,
+  useSetStudentActiveMutation,
 } from '@/features/school/schoolApi'
 import Guardians from '@/features/school/Guardians'
 import type { ParentLinkCode } from '@/features/school/schoolApi'
@@ -150,6 +151,7 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
   const { data: students, isLoading, isError } = useClassStudentsQuery(klass.id, { refetchOnMountOrArgChange: true })
   const [create] = useCreateParentLinkCodeMutation()
   const [resetPin] = useResetStudentPinMutation()
+  const [setActive] = useSetStudentActiveMutation()
   const [confirm, dialog] = useConfirm()
   const [notes, setNotes] = useState<Record<string, StudentNote>>({})
   const [busy, setBusy] = useState<string | null>(null)
@@ -181,6 +183,19 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
     })
   }
 
+  const toggleActive = async (studentId: string, name: string, isActive: boolean) => {
+    if (isActive && !(await confirm(t.students.confirmDeactivate(name)))) return
+    setBusy(`active:${studentId}`)
+    setError(null)
+    try {
+      await setActive({ classId: klass.id, studentId, isActive: !isActive }).unwrap()
+    } catch (e) {
+      setError(getErrorMessage(e as Parameters<typeof getErrorMessage>[0]) || t.students.error)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   return (
     <section className="flex flex-col rounded-[22px] border border-line bg-surface px-5 pt-2 pb-5 md:px-6 md:pb-6">
       {dialog}
@@ -210,7 +225,14 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
                 {initials(student.display_name, student.last_name)}
               </span>
               <div className="flex min-w-0 flex-1 flex-col">
-                <p className="truncate text-sm leading-5 font-semibold text-parchment">{name}</p>
+                <p
+                  className={`truncate text-sm leading-5 font-semibold ${student.is_active ? 'text-parchment' : 'text-dim'}`}
+                >
+                  {name}
+                  {!student.is_active && (
+                    <span className="ml-2 text-xs font-semibold text-danger">{t.students.inactive}</span>
+                  )}
+                </p>
                 {status && (
                   <p role="status" className={`text-xs leading-4 select-all ${code ? 'text-accent' : 'text-safe'}`}>
                     {status}
@@ -256,6 +278,16 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
                 >
                   {busy === `pin:${student.student_id}` && <Spinner />}
                   {t.students.resetPin}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void toggleActive(student.student_id, name, student.is_active)}
+                  disabled={busy !== null}
+                  aria-busy={busy === `active:${student.student_id}`}
+                  className={`${smallButton} h-9 text-xs`}
+                >
+                  {busy === `active:${student.student_id}` && <Spinner />}
+                  {student.is_active ? t.students.deactivate : t.students.activate}
                 </button>
               </div>
               {guardiansOf === student.student_id && (

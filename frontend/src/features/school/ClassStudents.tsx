@@ -5,7 +5,12 @@ import { deletion } from '@/features/privacy/content'
 import { useRequestDeletionMutation } from '@/features/privacy/privacyApi'
 import { useConfirm } from '@/shared/ui/useConfirm'
 import Guardians from './Guardians'
-import { useClassStudentsQuery, useCreateParentLinkCodeMutation, useResetStudentPinMutation } from './schoolApi'
+import {
+  useClassStudentsQuery,
+  useCreateParentLinkCodeMutation,
+  useResetStudentPinMutation,
+  useSetStudentActiveMutation,
+} from './schoolApi'
 import type { ClassStudent } from './schoolApi'
 
 const t = {
@@ -14,6 +19,11 @@ const t = {
   empty: 'У класі ще немає учнів. Вони приєднуються самі за кодом класу.',
   parentCode: 'Код для батьків',
   guardians: 'Дорослі',
+  deactivate: 'Вимкнути доступ',
+  activate: 'Увімкнути доступ',
+  inactive: 'доступ вимкнено',
+  confirmDeactivate: (name: string) =>
+    `Вимкнути доступ для ${name}? Учень не зможе увійти й не потрапить у перекличку. Увімкнути можна будь-коли.`,
   guardiansTitle: 'Мають доступ до дитини',
   resetPin: 'Скинути PIN',
   confirmReset: (name: string) => `Скинути PIN для ${name}? Учень задасть новий при наступному вході.`,
@@ -32,6 +42,7 @@ function StudentRow({ classId, student }: { classId: string; student: ClassStude
   const [createCode, codeState] = useCreateParentLinkCodeMutation()
   const [resetPin, pinState] = useResetStudentPinMutation()
   const [requestDeletion, deletionState] = useRequestDeletionMutation()
+  const [setActive, activeState] = useSetStudentActiveMutation()
   const [note, setNote] = useState<string>()
   const [showGuardians, setShowGuardians] = useState(false)
   const [confirm, dialog] = useConfirm()
@@ -68,12 +79,25 @@ function StudentRow({ classId, student }: { classId: string; student: ClassStude
     }
   }
 
-  const error = codeState.error ?? pinState.error ?? deletionState.error
+  async function onToggleActive() {
+    if (student.is_active && !(await confirm(t.confirmDeactivate(name(student))))) return
+    setNote(undefined)
+    try {
+      await setActive({ classId, studentId: student.student_id, isActive: !student.is_active }).unwrap()
+    } catch {
+      // Текст помилки нижче.
+    }
+  }
+
+  const error = codeState.error ?? pinState.error ?? deletionState.error ?? activeState.error
   return (
     <li className="flex flex-col gap-2 border-t border-line-soft py-3 first:border-t-0">
       {dialog}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="min-w-0 text-[15px] font-medium text-parchment">{name(student)}</p>
+        <p className={`min-w-0 text-[15px] font-medium ${student.is_active ? 'text-parchment' : 'text-dim'}`}>
+          {name(student)}
+          {!student.is_active && <span className="ml-2 text-xs font-semibold text-danger">{t.inactive}</span>}
+        </p>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -88,6 +112,9 @@ function StudentRow({ classId, student }: { classId: string; student: ClassStude
           </button>
           <button type="button" onClick={onReset} disabled={pinState.isLoading} className={action}>
             {t.resetPin}
+          </button>
+          <button type="button" onClick={onToggleActive} disabled={activeState.isLoading} className={action}>
+            {student.is_active ? t.deactivate : t.activate}
           </button>
           <button
             type="button"

@@ -201,7 +201,8 @@ class CloudClient:
         """
         r = self.request("GET", f"/classes/{class_id}/students")
         if r.status_code == 200 and isinstance(r.json(), list):
-            return [_student(s) for s in r.json()]
+            # Учнів із вимкненим доступом (фейкові акаунти) у перекличку не беремо.
+            return [_student(s) for s in r.json() if s.get("is_active", True)]
         if r.status_code != 404:
             raise CloudError(r.status_code, r.text[:500])
 

@@ -412,3 +412,17 @@ def test_roster_from_students_endpoint_and_kept_when_unknown(db, connected, clou
     del cloud.routes[("GET", f"/classes/{CLASS_ID}/students")]
     sync_worker.run_cycle(db, cloud.transport())
     assert db.query(RosterStudent).count() == 1
+
+
+def test_roster_skips_deactivated_students(db, connected, cloud):
+    """#58: учень із вимкненим доступом (фейковий акаунт) не потрапляє в перекличку."""
+    fake = "0192f0a0-0000-7000-8000-0000000000dd"
+    cloud.routes[("GET", f"/classes/{CLASS_ID}/students")] = lambda r: httpx.Response(
+        200,
+        json=[
+            {"student_id": STUDENT, "display_name": "Іван", "last_name": None, "is_active": True},
+            {"student_id": fake, "display_name": "Хтось", "last_name": None, "is_active": False},
+        ],
+    )
+    sync_worker.run_cycle(db, cloud.transport())
+    assert [s.student_id for s in db.query(RosterStudent).all()] == [STUDENT]

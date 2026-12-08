@@ -5,6 +5,7 @@ import Guardians from '@/features/school/Guardians'
 import { settingsTitle } from '@/pages/settings/content'
 import DeviceCard from '@/pages/settings/sections/DeviceCard'
 import ProfileCard from '@/pages/settings/sections/ProfileCard'
+import ChangePasswordCard from '@/pages/settings/sections/ChangePasswordCard'
 import SignOutCard from '@/pages/settings/sections/SignOutCard'
 import { card, heading } from '@/pages/settings/sections/styles'
 import { parentSettings as t } from './content'
@@ -56,6 +57,7 @@ export default function ParentSettingsPage() {
             <div className="flex flex-col gap-5 xl:gap-6">
               <DeviceCard />
               <ParentDeletionCard childList={children} />
+              <ChangePasswordCard />
               <SignOutCard />
             </div>
           </div>

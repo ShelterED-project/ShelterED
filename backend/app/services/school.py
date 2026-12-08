@@ -224,18 +224,26 @@ async def set_alert_locations(
 
 
 async def list_school_users(
-    session: AsyncSession, school_id: uuid.UUID, role: str | None, limit: int, offset: int
+    session: AsyncSession,
+    school_id: uuid.UUID,
+    role: str | None,
+    limit: int,
+    offset: int,
+    include_inactive: bool = False,
 ) -> list[User]:
-    """Активні користувачі школи (для вибору вчителя на клас), за прізвищем та ім'ям."""
+    """Користувачі школи за прізвищем та ім'ям: активні (для вибору вчителя на клас) або,
+    з `include_inactive`, і з вимкненим доступом (керування акаунтами)."""
     query = (
         select(User)
-        .where(User.school_id == school_id, User.is_active.is_(True))
+        .where(User.school_id == school_id)
         .order_by(User.last_name.nulls_last(), User.display_name, User.id)
         .limit(limit)
         .offset(offset)
     )
     if role is not None:
         query = query.where(User.role == role)
+    if not include_inactive:
+        query = query.where(User.is_active.is_(True))
     return list(await session.scalars(query))
 
 
@@ -750,7 +758,7 @@ def scheduled_lessons():
 async def class_students(session: AsyncSession, klass: SchoolClass) -> list[ClassStudentOut]:
     """Учні класу за прізвищем та ім'ям."""
     rows = await session.execute(
-        select(User.id, User.display_name, User.last_name)
+        select(User.id, User.display_name, User.last_name, User.is_active)
         .join(
             ClassMembership,
             and_(
@@ -762,6 +770,6 @@ async def class_students(session: AsyncSession, klass: SchoolClass) -> list[Clas
         .order_by(User.last_name, User.display_name, User.id)
     )
     return [
-        ClassStudentOut(student_id=sid, display_name=name, last_name=last)
-        for sid, name, last in rows
+        ClassStudentOut(student_id=sid, display_name=name, last_name=last, is_active=active)
+        for sid, name, last, active in rows
     ]
