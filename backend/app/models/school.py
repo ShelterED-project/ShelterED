@@ -88,6 +88,12 @@ class User(TimestampMixin, Base):
         CheckConstraint("role = 'student' OR pin_hash IS NULL", name="pin_only_student"),
         # Пошук учня в класі за ім'ям (join -> class_membership).
         Index("ix_app_user_name_key", "name_key"),
+        # Список батьків школи для адміна.
+        Index(
+            "ix_app_user_created_by_school_id",
+            "created_by_school_id",
+            postgresql_where=text("created_by_school_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -96,6 +102,11 @@ class User(TimestampMixin, Base):
     # Прізвище: обов'язковість для учня перевіряє API, у БД допускаємо NULL.
     last_name: Mapped[str | None]
     school_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("school.id"))
+    # Школа, адміністрація якої створила акаунт батьків (school_id у батьків NULL). Прав не
+    # дає: лише щоб адмін бачив створених батьків, поки ті ще не прив'язали дитину.
+    created_by_school_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("school.id", ondelete="SET NULL")
+    )
     email: Mapped[str | None] = mapped_column(CITEXT, unique=True)
     password_hash: Mapped[str | None]
     # PIN учня (argon2); NULL після скидання вчителем: наступний вхід задає новий.

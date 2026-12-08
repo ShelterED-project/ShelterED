@@ -23,6 +23,7 @@ from app.core.rate_limit import RateLimiter, Rule, enforce, rate_limited, rule
 from app.core.security import normalize_link_code
 from app.schemas.auth import (
     AdminCreateUserRequest,
+    AdminParentOut,
     AuthorizeRequest,
     AuthorizeResponse,
     LogoutRequest,
@@ -416,3 +417,40 @@ async def admin_list_users(
         raise AppError("FORBIDDEN", "Admin is not attached to a school", status_code=403)
     users = await school_service.list_school_users(session, admin.school_id, role, limit, offset)
     return [UserOut.model_validate(u) for u in users]
+
+
+def _child_out(child, klass) -> ParentChildOut:
+    return ParentChildOut(
+        child_id=child.id,
+        display_name=child.display_name,
+        last_name=child.last_name,
+        class_id=klass.id if klass else None,
+        class_name=klass.name if klass else None,
+    )
+
+
+@router.get("/admin/parents", response_model=list[AdminParentOut], responses={**R401, **R403})
+async def admin_list_parents(
+    admin: Admin,
+    session: Session,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[AdminParentOut]:
+    """Батьки школи адміна: створені її адміністрацією або прив'язані до її учнів, за
+    прізвищем та ім'ям. З дітьми лише цієї школи, статусом акаунта й останнім входом."""
+    if admin.school_id is None:
+        raise AppError("FORBIDDEN", "Admin is not attached to a school", status_code=403)
+    rows = await service.list_school_parents(session, admin.school_id, limit, offset)
+    return [
+        AdminParentOut(
+            id=parent.id,
+            display_name=parent.display_name,
+            last_name=parent.last_name,
+            email=parent.email,
+            is_active=parent.is_active,
+            created_at=parent.created_at,
+            last_login_at=last_login,
+            children=[_child_out(child, klass) for child, klass in children],
+        )
+        for parent, last_login, children in rows
+    ]

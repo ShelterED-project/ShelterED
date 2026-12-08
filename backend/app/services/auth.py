@@ -4,7 +4,7 @@ import unicodedata
 import uuid
 from collections.abc import Awaitable, Callable
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -429,6 +429,8 @@ async def create_account(
         password_hash=await hash_secret_async(password),
         # Батьки не належать школі (школа дитини визначається через parent_child).
         school_id=None if role == "parent" else school_id,
+        # Щоб адмін бачив створених батьків ще до прив'язки дитини.
+        created_by_school_id=school_id if role == "parent" else None,
     )
     session.add(user)
     try:
@@ -504,6 +506,57 @@ async def list_parent_children(
         .order_by(ParentChild.linked_at, User.id)
     )
     return [(child, klass) for child, klass in rows]
+
+
+async def list_school_parents(
+    session: AsyncSession, school_id: uuid.UUID, limit: int, offset: int
+) -> list[tuple[User, dt.datetime | None, list[tuple[User, SchoolClass | None]]]]:
+    """Батьки школи для адміна: створені її адміністрацією або прив'язані до її учнів, за
+    прізвищем та ім'ям. До кожних: останній вхід і діти лише цієї школи (у порядку прив'язки)."""
+    linked = (
+        select(ParentChild.parent_id)
+        .join(User, User.id == ParentChild.child_id)
+        .where(User.school_id == school_id)
+    )
+    parents = list(
+        await session.scalars(
+            select(User)
+            .where(
+                User.role == "parent",
+                (User.created_by_school_id == school_id) | User.id.in_(linked),
+            )
+            .order_by(User.last_name.nulls_last(), User.display_name, User.id)
+            .limit(limit)
+            .offset(offset)
+        )
+    )
+    if not parents:
+        return []
+    ids = [p.id for p in parents]
+
+    last_login_rows = await session.execute(
+        select(RefreshToken.user_id, func.max(RefreshToken.created_at))
+        .where(RefreshToken.user_id.in_(ids))
+        .group_by(RefreshToken.user_id)
+    )
+    last_login = {user_id: at for user_id, at in last_login_rows}
+
+    children: dict[uuid.UUID, list[tuple[User, SchoolClass | None]]] = {i: [] for i in ids}
+    rows = await session.execute(
+        select(ParentChild.parent_id, User, SchoolClass)
+        .join(User, User.id == ParentChild.child_id)
+        .outerjoin(
+            ClassMembership,
+            (ClassMembership.user_id == User.id) & (ClassMembership.member_role == "student"),
+        )
+        .outerjoin(SchoolClass, SchoolClass.id == ClassMembership.class_id)
+        .where(ParentChild.parent_id.in_(ids), User.school_id == school_id, User.is_active)
+        .order_by(ParentChild.linked_at, User.id)
+    )
+    for parent_id, child, klass in rows:
+        children[parent_id].append((child, klass))
+
+    return [(p, last_login.get(p.id), children[p.id]) for p in parents]
 
 
 # ---------- перевірки доступу (за роллю та належністю) ----------

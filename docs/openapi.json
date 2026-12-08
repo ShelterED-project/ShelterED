@@ -108,6 +108,102 @@
         "title": "AdminCreateUserRequest",
         "type": "object"
       },
+      "AdminParentOut": {
+        "description": "Батьки для адміністрації школи: хто вони, чиї діти й чи можуть увійти.",
+        "examples": [
+          {
+            "children": [
+              {
+                "child_id": "0192f0a0-0000-7000-8000-0000000000cc",
+                "class_id": "0192f0a0-0000-7000-8000-0000000000c1",
+                "class_name": "5-А",
+                "display_name": "Іван",
+                "last_name": "Петренко"
+              }
+            ],
+            "created_at": "2026-12-01T09:00:00Z",
+            "display_name": "Марія",
+            "email": "maria@example.com",
+            "id": "0192f0a0-0000-7000-8000-0000000000bb",
+            "is_active": true,
+            "last_login_at": "2026-12-03T18:20:00Z",
+            "last_name": "Петренко"
+          }
+        ],
+        "properties": {
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/ParentChildOut"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "last_name",
+          "email",
+          "is_active",
+          "created_at",
+          "last_login_at",
+          "children"
+        ],
+        "title": "AdminParentOut",
+        "type": "object"
+      },
       "AlertClassRollCall": {
         "description": "Перекличка класу під час тривоги.",
         "properties": {
@@ -8349,6 +8445,102 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/admin/parents": {
+      "get": {
+        "description": "Батьки школи адміна: створені її адміністрацією або прив'язані до її учнів, за\nпрізвищем та ім'ям. З дітьми лише цієї школи, статусом акаунта й останнім входом.",
+        "operationId": "admin_list_parents_admin_parents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminParentOut"
+                  },
+                  "title": "Response Admin List Parents Admin Parents Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Недостатньо прав"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Admin List Parents",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/admin/users": {
       "get": {
         "description": "Активні користувачі школи адміна (напр. `?role=teacher` для призначення на клас),\nза прізвищем та ім'ям. Батьки до школи не прив'язані й тут не показуються.",

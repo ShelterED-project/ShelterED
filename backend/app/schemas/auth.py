@@ -247,3 +247,44 @@ class ParentChildOut(BaseModel):
             ]
         }
     )
+
+
+class AdminParentOut(BaseModel):
+    """Батьки для адміністрації школи: хто вони, чиї діти й чи можуть увійти."""
+
+    id: uuid.UUID
+    display_name: str
+    last_name: str | None
+    email: str | None
+    # Акаунт не вимкнено: батьки можуть увійти.
+    is_active: bool
+    created_at: dt.datetime
+    # Останній вхід чи оновлення сесії; null — не входили (або так давно, що сесії вже стерто).
+    last_login_at: dt.datetime | None
+    # Лише діти цієї школи, у порядку прив'язки; порожньо — ще нікого не прив'язали.
+    children: list[ParentChildOut]
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": USER_ID,
+                    "display_name": "Марія",
+                    "last_name": "Петренко",
+                    "email": "maria@example.com",
+                    "is_active": True,
+                    "created_at": "2026-12-01T09:00:00Z",
+                    "last_login_at": "2026-12-03T18:20:00Z",
+                    "children": [
+                        {
+                            "child_id": CHILD_ID,
+                            "display_name": "Іван",
+                            "last_name": "Петренко",
+                            "class_id": "0192f0a0-0000-7000-8000-0000000000c1",
+                            "class_name": "5-А",
+                        }
+                    ],
+                }
+            ]
+        }
+    )

@@ -7,6 +7,7 @@ import pytest
 from conftest import auth_header
 from httpx import AsyncClient
 from sqlalchemy import select
+from test_auth import login
 
 from app.models.lessons import Card, Lesson, MediaAsset, Module
 from app.models.school import ClassMembership, LessonAssignment, SchoolClass
@@ -607,6 +608,66 @@ async def test_only_admin_lists_users(client: AsyncClient, world) -> None:
         "/admin/users", params={"role": "parent"}, headers=auth_header(world.admin)
     )
     assert bad.status_code == 422
+
+
+async def test_admin_lists_school_parents(client: AsyncClient, world) -> None:
+    headers = auth_header(world.admin)
+    # Створені адміном батьки видно одразу, ще без дитини і без входу.
+    created = await client.post(
+        "/admin/users",
+        json={
+            "email": "new.parent@example.com",
+            "display_name": "Ганна",
+            "last_name": "Авраменко",
+            "role": "parent",
+            "password": "secret-pass-1",
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["school_id"] is None
+
+    response = await client.get("/admin/parents", headers=headers)
+    assert response.status_code == 200, response.text
+    by_id = {p["id"]: p for p in response.json()}
+    # Прив'язані до учня школи й створені школою; батьки без дитини з іншого місця — ні.
+    assert set(by_id) == {created.json()["id"], str(world.parent_a.id)}
+    new = by_id[created.json()["id"]]
+    assert new["email"] == "new.parent@example.com" and new["is_active"] is True
+    assert new["children"] == [] and new["last_login_at"] is None
+    linked = by_id[str(world.parent_a.id)]
+    assert linked["children"] == [
+        {
+            "child_id": str(world.student_a.id),
+            "display_name": world.student_a.display_name,
+            "last_name": world.student_a.last_name,
+            "class_id": str(world.class_a.id),
+            "class_name": world.class_a.name,
+        }
+    ]
+
+    # Інша школа не бачить ні створених тут, ні прив'язаних до наших учнів.
+    other = await client.get("/admin/parents", headers=auth_header(world.other_admin))
+    assert other.json() == []
+
+
+async def test_school_parents_show_last_login(client: AsyncClient, world) -> None:
+    def listed_parent(body: list[dict]) -> dict:
+        return next(p for p in body if p["id"] == str(world.parent_a.id))
+
+    headers = auth_header(world.admin)
+    before = await client.get("/admin/parents", headers=headers)
+    assert listed_parent(before.json())["last_login_at"] is None
+    await login(client, world.parent_a.email)
+    after = await client.get("/admin/parents", headers=headers)
+    assert listed_parent(after.json())["last_login_at"] is not None
+
+
+async def test_only_admin_lists_parents(client: AsyncClient, world) -> None:
+    for user in (world.teacher_a, world.student_a, world.parent_a):
+        response = await client.get("/admin/parents", headers=auth_header(user))
+        assert response.status_code == 403
+    assert (await client.get("/admin/parents")).status_code == 401
 
 
 async def test_school_timezone_is_cached_per_process(
