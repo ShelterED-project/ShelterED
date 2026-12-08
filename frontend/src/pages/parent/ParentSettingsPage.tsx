@@ -1,5 +1,6 @@
 import { useCurrentUser } from '@/features/auth/useCurrentUser'
 import { childLabel, useParentChildren } from '@/features/parent/useParentChildren'
+import ParentDeletionCard from '@/features/privacy/ParentDeletionCard'
 import Guardians from '@/features/school/Guardians'
 import { settingsTitle } from '@/pages/settings/content'
 import DeviceCard from '@/pages/settings/sections/DeviceCard'
@@ -54,6 +55,7 @@ export default function ParentSettingsPage() {
             </div>
             <div className="flex flex-col gap-5 xl:gap-6">
               <DeviceCard />
+              <ParentDeletionCard childList={children} />
               <SignOutCard />
             </div>
           </div>

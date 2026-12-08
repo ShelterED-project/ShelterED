@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { getErrorMessage } from '@/features/auth/errors'
 import { dateTimeLabel } from '@/shared/lib/date'
+import { deletion } from '@/features/privacy/content'
+import { useRequestDeletionMutation } from '@/features/privacy/privacyApi'
 import { useConfirm } from '@/shared/ui/useConfirm'
 import Guardians from './Guardians'
 import { useClassStudentsQuery, useCreateParentLinkCodeMutation, useResetStudentPinMutation } from './schoolApi'
@@ -29,6 +31,7 @@ function name(student: ClassStudent): string {
 function StudentRow({ classId, student }: { classId: string; student: ClassStudent }) {
   const [createCode, codeState] = useCreateParentLinkCodeMutation()
   const [resetPin, pinState] = useResetStudentPinMutation()
+  const [requestDeletion, deletionState] = useRequestDeletionMutation()
   const [note, setNote] = useState<string>()
   const [showGuardians, setShowGuardians] = useState(false)
   const [confirm, dialog] = useConfirm()
@@ -54,7 +57,18 @@ function StudentRow({ classId, student }: { classId: string; student: ClassStude
     }
   }
 
-  const error = codeState.error ?? pinState.error
+  async function onDelete() {
+    if (!(await confirm(deletion.adminRequestConfirm(name(student))))) return
+    setNote(undefined)
+    try {
+      await requestDeletion({ studentId: student.student_id, reason: 'duplicate_account' }).unwrap()
+      setNote(deletion.adminRequested)
+    } catch {
+      // Текст помилки нижче.
+    }
+  }
+
+  const error = codeState.error ?? pinState.error ?? deletionState.error
   return (
     <li className="flex flex-col gap-2 border-t border-line-soft py-3 first:border-t-0">
       {dialog}
@@ -74,6 +88,14 @@ function StudentRow({ classId, student }: { classId: string; student: ClassStude
           </button>
           <button type="button" onClick={onReset} disabled={pinState.isLoading} className={action}>
             {t.resetPin}
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            disabled={deletionState.isLoading}
+            className={`${action} text-danger`}
+          >
+            {deletion.adminRequest}
           </button>
         </div>
       </div>

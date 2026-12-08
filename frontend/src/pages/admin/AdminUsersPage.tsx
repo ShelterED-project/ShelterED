@@ -3,6 +3,7 @@ import iconSearch from '@/assets/admin/search.svg'
 import { useSchoolParentsQuery, useSchoolUsersQuery } from '@/features/admin/adminApi'
 import type { ListedRole, SchoolParent, SchoolUser } from '@/features/admin/adminApi'
 import { userInitials, userName } from '@/features/admin/format'
+import AdminDeletionQueue from '@/features/privacy/AdminDeletionQueue'
 import { useClassesQuery } from '@/features/teacher/teacherApi'
 import { shortDateLabel } from '@/shared/lib/date'
 import { loading, offline, roleLabels, usersPage as t } from './content'
@@ -189,6 +190,7 @@ export default function AdminUsersPage() {
             )}
           </section>
           <p className="text-xs text-dim">{t.parentsNote}</p>
+          <AdminDeletionQueue />
         </main>
       </div>
       <AdminTabs activeId="more" />
