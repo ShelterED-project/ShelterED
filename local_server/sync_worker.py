@@ -28,6 +28,8 @@ BATCH_SIZE = 100  # максимум подій у POST /sync/events
 # немає, а стару shelter.db не можна просто стерти (у ній можуть бути невідправлені відмітки).
 ADDED_COLUMNS = [
     ("rollcall_session", "closed_in_cloud", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("local_state", "teacher_pin_hash", "VARCHAR"),
+    ("local_state", "session_secret", "VARCHAR"),
 ]
 
 

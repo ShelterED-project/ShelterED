@@ -45,6 +45,8 @@ class State(Base):
     roster_updated_at = Column(UTCDateTime)
     last_sync_at = Column(UTCDateTime)
     last_sync_error = Column(String)
+    teacher_pin_hash = Column(String)  # PIN панелі вчителя (PBKDF2), див. teacher_auth.py
+    session_secret = Column(String)  # підпис cookie вчителя; змінюється разом із PIN
 
     @property
     def connected(self) -> bool:
