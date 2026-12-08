@@ -145,12 +145,15 @@ def _visible(user: User) -> ColumnElement[bool]:
 
 def _unread_messages(user: User) -> ColumnElement[int]:
     """Корельований підзапит: кількість чужих повідомлень розмови після `last_read_at`."""
+    # Явно з `Conversation` зовнішнього запиту: автокореляція вкладеного підзапиту бере лише
+    # FROM найближчого (`Message`), і тоді `last_read` читав рядки всіх розмов користувача.
     last_read = (
         select(ConversationRead.last_read_at)
         .where(
             ConversationRead.conversation_id == Conversation.id,
             ConversationRead.user_id == user.id,
         )
+        .correlate(Conversation)
         .scalar_subquery()
     )
     return (

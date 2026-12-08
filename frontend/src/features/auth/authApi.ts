@@ -1,3 +1,4 @@
+import type { ParentRelation } from '@/features/school/schoolApi'
 import { baseApi } from '@/shared/api/baseApi'
 import type {
   AdminCreateUserRequest,
@@ -32,9 +33,14 @@ export const authApi = baseApi.injectEndpoints({
       query: (body) => ({ url: '/admin/users', method: 'POST', body }),
       invalidatesTags: ['Users'],
     }),
-    parentLink: build.mutation<ParentLinkResponse, { code: string }>({
+    // Повтор з тим самим кодом ідемпотентний і оновлює relation.
+    // Зміна власного пароля: сесії на інших пристроях обриваються, тут — нова пара токенів.
+    changePassword: build.mutation<TokenResponse, { current_password: string; new_password: string }>({
+      query: (body) => ({ url: '/auth/password', method: 'POST', body }),
+    }),
+    parentLink: build.mutation<ParentLinkResponse, { code: string; relation?: ParentRelation }>({
       query: (body) => ({ url: '/parent/link', method: 'POST', body }),
-      invalidatesTags: ['Children'],
+      invalidatesTags: ['Children', 'Guardians'],
     }),
     studentJoin: build.mutation<TokenResponse, StudentJoinRequest>({
       query: (body) => ({ url: '/auth/student/join', method: 'POST', body }),
@@ -50,5 +56,6 @@ export const {
   useFetchMeMutation,
   useCreateUserMutation,
   useParentLinkMutation,
+  useChangePasswordMutation,
   useStudentJoinMutation,
 } = authApi

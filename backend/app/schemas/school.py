@@ -430,3 +430,6 @@ class ClassStudentOut(BaseModel):
     student_id: uuid.UUID
     display_name: str
     last_name: str | None
+    # false — доступ вимкнено (фейковий учень тощо): учень не входить і не потрапляє в
+    # перекличку локального сервера.
+    is_active: bool = True

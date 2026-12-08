@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShelterED - Вхід вчителя</title>
+    <style>
+        body {
+            background-color: #121212;
+            color: #ffffff;
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 15px;
+        }
+        .logo { font-size: 20px; font-weight: bold; color: #fbbf24; }
+        h1 { font-size: 20px; color: #fbbf24; margin: 0; }
+        h2 { font-size: 18px; color: #fbbf24; margin: 0 0 12px; }
+        .panel {
+            background-color: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+        .muted { color: #a0a0a0; font-size: 14px; }
+        .msg {
+            background-color: #2a2a2a;
+            border-left: 4px solid #fbbf24;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .error { color: #f87171; }
+        .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        input[type="email"], input[type="password"], input[inputmode="numeric"], select {
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            background-color: #2a2a2a;
+            color: white;
+            font-size: 16px;
+        }
+        form { margin: 0; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #1e1e1e;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        th, td {
+            padding: 16px;
+            text-align: left;
+            border-bottom: 1px solid #333;
+        }
+        th { background-color: #2a2a2a; color: #fbbf24; font-weight: normal; }
+        tr:last-child td { border-bottom: none; }
+        .badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        .status-in_shelter { background-color: #065f46; color: #34d399; }
+        .status-safe { background-color: #1e3a8a; color: #93c5fd; }
+        .status-none { background-color: #3f3f46; color: #a0a0a0; }
+        .sync-synced { color: #34d399; }
+        .sync-pending { color: #fbbf24; }
+        .sync-rejected { color: #f87171; }
+        .btn-refresh {
+            background-color: #fbbf24;
+            color: #121212;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 15px;
+            cursor: pointer;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .btn-secondary {
+            background-color: #2a2a2a;
+            color: #ffffff;
+            border: 1px solid #444;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">ShelterED</div>
+        <h1>Панель вчителя</h1>
+    </div>
+
+    {% if msg %}
+        <div class="msg">{{ msg }}</div>
+    {% endif %}
+
+    {% if has_pin %}
+    <div class="panel">
+        <h2>Введіть PIN</h2>
+        <p class="muted">Панель вчителя захищена PIN, щоб перекличкою не могли керувати учні в цій Wi-Fi мережі.</p>
+        <form action="/teacher/unlock" method="post" class="row">
+            <input type="password" name="pin" inputmode="numeric" autocomplete="off" pattern="[0-9]{4,8}" placeholder="PIN" required autofocus>
+            <button type="submit" class="btn-refresh">Відкрити</button>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="panel">
+        {% if has_pin %}
+            <h2>Забули PIN?</h2>
+            <p class="muted">Увійдіть знову з email і паролем ShelterED і задайте новий PIN. Потрібен інтернет.</p>
+        {% elif state.connected %}
+            <h2>Задайте PIN</h2>
+            <p class="muted">Тепер панель вчителя захищена PIN. Увійдіть ще раз з email і паролем ShelterED і задайте PIN. Потрібен інтернет; відмітки учнів збережено.</p>
+        {% else %}
+            <h2>Підключитися до ShelterED</h2>
+            <p class="muted">Потрібен інтернет лише один раз: сервер завантажить список класу і далі працюватиме без мережі. Пароль не зберігається. PIN потрібен, щоб відкривати цю панель.</p>
+        {% endif %}
+        <form action="/teacher/connect" method="post" class="row">
+            <input type="email" name="email" placeholder="Email вчителя" required>
+            <input type="password" name="password" placeholder="Пароль" required>
+            <input type="password" name="pin" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4,8}" placeholder="Новий PIN, 4–8 цифр" required>
+            <button type="submit" class="btn-refresh{% if has_pin %} btn-secondary{% endif %}">Підключитися</button>
+        </form>
+    </div>
+</body>
+</html>

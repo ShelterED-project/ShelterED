@@ -79,6 +79,7 @@ async def test_pkce_happy_path(client: AsyncClient, world) -> None:
         "display_name": "Олена",
         "last_name": None,
         "school_id": str(world.school.id),
+        "is_active": True,
         "class_id": None,
     }
 

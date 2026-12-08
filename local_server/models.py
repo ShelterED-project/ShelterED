@@ -45,6 +45,8 @@ class State(Base):
     roster_updated_at = Column(UTCDateTime)
     last_sync_at = Column(UTCDateTime)
     last_sync_error = Column(String)
+    teacher_pin_hash = Column(String)  # PIN панелі вчителя (PBKDF2), див. teacher_auth.py
+    session_secret = Column(String)  # підпис cookie вчителя; змінюється разом із PIN
 
     @property
     def connected(self) -> bool:
@@ -71,8 +73,10 @@ class LocalSession(Base):
     id = Column(String, primary_key=True)  # UUID v7, створений локально
     class_id = Column(String, nullable=False)
     started_at = Column(UTCDateTime, nullable=False)
-    ended_at = Column(UTCDateTime)  # завершено лише локально
+    ended_at = Column(UTCDateTime)  # завершено вчителем на ноутбуці
     registered = Column(Boolean, nullable=False, default=False)  # хмара знає цю сесію
+    # Хмара підтвердила закриття (або сесії там немає); до того синхронізація повторює запит.
+    closed_in_cloud = Column(Boolean, nullable=False, default=False)
     cloud_id = Column(String)  # якщо в хмарі вже була відкрита інша сесія (409)
 
     @property

@@ -55,7 +55,7 @@ export const users = {
   summary: (n: number) => `${n} ${pluralUk(n, ['вчитель', 'вчителі', 'вчителів'])}`,
   empty: 'Вчителів ще немає.',
   all: 'Усі користувачі',
-  invite: 'Запросити вчителя',
+  invite: 'Додати користувача',
 }
 
 export const roleLabels: Record<ListedRole, string> = {
@@ -176,6 +176,19 @@ export const usersPage = {
       disabled: 'Доступ вимкнено',
     },
   },
+}
+
+export const accounts = {
+  deactivate: 'Вимкнути доступ',
+  activate: 'Увімкнути доступ',
+  inactive: 'доступ вимкнено',
+  confirmDeactivate: (name: string) =>
+    `Вимкнути доступ для ${name}? Вхід і всі відкриті сесії перестануть діяти. Увімкнути можна будь-коли.`,
+  newPassword: 'Новий пароль',
+  passwordPlaceholder: 'Від 8 символів',
+  passwordLength: 'Пароль — від 8 до 128 символів',
+  passwordSet: (name: string) => `Пароль для ${name} змінено. Передайте його людині; її сесії завершено.`,
+  save: 'Зберегти',
 }
 
 export const schoolSettings = {

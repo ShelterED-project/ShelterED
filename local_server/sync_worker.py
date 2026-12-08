@@ -9,6 +9,7 @@ import threading
 import uuid
 
 import httpx
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
 import config
@@ -23,8 +24,29 @@ log = logging.getLogger("shelter.sync")
 BATCH_SIZE = 100  # максимум подій у POST /sync/events
 
 
+# Колонки, додані після першого випуску: (таблиця, колонка, SQL-визначення). Міграцій тут
+# немає, а стару shelter.db не можна просто стерти (у ній можуть бути невідправлені відмітки).
+ADDED_COLUMNS = [
+    ("rollcall_session", "closed_in_cloud", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("local_state", "teacher_pin_hash", "VARCHAR"),
+    ("local_state", "session_secret", "VARCHAR"),
+]
+
+
+def upgrade_schema(engine) -> None:
+    """Додає в наявну базу колонки, яких у ній ще немає."""
+    inspector = inspect(engine)
+    with engine.begin() as conn:
+        for table, column, ddl in ADDED_COLUMNS:
+            if not inspector.has_table(table):
+                continue
+            if column not in {c["name"] for c in inspector.get_columns(table)}:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+
+
 def init_db() -> None:
     models.Base.metadata.create_all(bind=database.engine)
+    upgrade_schema(database.engine)
     db = database.SessionLocal()
     try:
         get_state(db)
@@ -60,9 +82,44 @@ def refresh_class_data(db: Session, cloud: CloudClient) -> None:
     db.commit()
 
 
+def close_in_cloud(db: Session, cloud: CloudClient, s: LocalSession) -> None:
+    """Закриває в хмарі завершену на ноутбуці перекличку; помилка — повтор наступного циклу."""
+    try:
+        found = cloud.close_session(s.class_id, s.effective_id)
+    except CloudError as e:
+        log.warning("Не вдалося закрити перекличку %s у хмарі: HTTP %s", s.id, e.status)
+        return
+    if not found:
+        log.warning("Переклички %s у хмарі немає: закривати нічого", s.effective_id)
+    s.closed_in_cloud = True
+    db.commit()
+
+
+def close_finished_sessions(db: Session, cloud: CloudClient) -> None:
+    """Закриває в хмарі зареєстровані переклички, які вчитель уже завершив на ноутбуці."""
+    finished = (
+        db.query(LocalSession)
+        .filter(
+            LocalSession.registered.is_(True),
+            LocalSession.ended_at.is_not(None),
+            LocalSession.closed_in_cloud.is_(False),
+        )
+        .order_by(LocalSession.started_at)
+        .all()
+    )
+    for s in finished:
+        close_in_cloud(db, cloud, s)
+
+
 def register_sessions(db: Session, cloud: CloudClient) -> None:
-    """Реєструє в хмарі локальні переклички; при 409 бере id уже відкритої сесії."""
-    pending = db.query(LocalSession).filter(LocalSession.registered.is_(False)).all()
+    """Реєструє в хмарі локальні переклички (від старших); при 409 бере id уже відкритої
+    сесії. Завершену закриває одразу, щоб наступна не отримала 409 і не злилася з нею."""
+    pending = (
+        db.query(LocalSession)
+        .filter(LocalSession.registered.is_(False))
+        .order_by(LocalSession.started_at)
+        .all()
+    )
     for s in pending:
         try:
             cloud_id = cloud.register_session(s.class_id, s.id)
@@ -74,6 +131,8 @@ def register_sessions(db: Session, cloud: CloudClient) -> None:
         db.commit()
         if s.cloud_id:
             log.info("Перекличка %s вже відкрита в хмарі як %s", s.id, s.cloud_id)
+        if s.ended_at is not None:
+            close_in_cloud(db, cloud, s)
 
 
 def apply_results(db: Session, results: list[dict]) -> dict[str, int]:
@@ -125,6 +184,9 @@ def run_cycle(db: Session, transport: httpx.BaseTransport | None = None) -> str:
         with CloudClient(db, state, transport=transport) as cloud:
             if state.class_id:
                 refresh_class_data(db, cloud)
+            # Спершу закриваємо завершені: інакше нова перекличка отримає 409 і зіллється
+            # зі старою. Відмітки з часом до закриття хмара приймає й після нього.
+            close_finished_sessions(db, cloud)
             register_sessions(db, cloud)
             counts = push_marks(db, cloud)
         if any(counts.values()):

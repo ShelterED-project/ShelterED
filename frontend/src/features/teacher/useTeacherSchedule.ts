@@ -15,6 +15,9 @@ export interface ScheduleRow {
   /** Назва призначеного уроку; null — не призначено або урок іншого вчителя (назви не знаємо) */
   lessonTitle: string | null
   status: ScheduleRowStatus
+  kind: 'regular' | 'replaced' | 'extra'
+  /** Зміна на дату (заміна чи додатковий урок); для додаткового уроку — його id */
+  overrideId: string | null
 }
 
 export interface ScheduleDayRows {
@@ -68,11 +71,14 @@ export function useTeacherSchedule(days = 1) {
         hasLesson: item.lesson_id !== null,
         lessonTitle: item.lesson_id ? (lessonTitle.get(item.lesson_id) ?? null) : null,
         status: statusAt(item.starts_at_utc, item.ends_at_utc, now),
+        kind: item.kind,
+        overrideId: item.override_id,
       })),
     }))
   }, [schedule.data, subjects.data, lessons.data, now])
 
   return {
+    classId,
     days: dayRows,
     /** Перший день (сьогодні) — для картки на огляді */
     rows: dayRows?.[0]?.rows ?? null,

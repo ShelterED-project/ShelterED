@@ -129,6 +129,7 @@
             <form action="/teacher/connect" method="post" class="row">
                 <input type="email" name="email" placeholder="Email вчителя" required>
                 <input type="password" name="password" placeholder="Пароль" required>
+                <input type="password" name="pin" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4,8}" placeholder="Новий PIN (необовʼязково)">
                 <button type="submit" class="btn-refresh">Підключитися</button>
             </form>
         {% else %}
@@ -161,11 +162,16 @@
             Очікують відправки: {{ counts.pending }}{% if counts.rejected %}, відхилено: {{ counts.rejected }}{% endif %}.
             {% if state.last_sync_error %}<div class="error">Помилка синхронізації: {{ state.last_sync_error }}</div>{% endif %}
         </div>
-        {% if state.connected %}
-            <form action="/teacher/sync" method="post" style="margin-top: 12px;">
-                <button type="submit" class="btn-refresh btn-secondary">Синхронізувати зараз</button>
+        <div class="row" style="margin-top: 12px;">
+            {% if state.connected %}
+                <form action="/teacher/sync" method="post">
+                    <button type="submit" class="btn-refresh btn-secondary">Синхронізувати зараз</button>
+                </form>
+            {% endif %}
+            <form action="/teacher/lock" method="post">
+                <button type="submit" class="btn-refresh btn-secondary">Заблокувати панель</button>
             </form>
-        {% endif %}
+        </div>
     </div>
 
     <!-- Перекличка -->
@@ -175,6 +181,7 @@
                 Перекличка триває з {{ session.started_at | kyiv('%H:%M') }}
             {% elif session %}
                 Перекличку завершено о {{ session.ended_at | kyiv('%H:%M') }}
+                {% if not session.closed_in_cloud %}<span class="muted">· у хмарі закриється після синхронізації</span>{% endif %}
             {% else %}
                 Перекличку ще не розпочато
             {% endif %}

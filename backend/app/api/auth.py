@@ -11,6 +11,7 @@ from app.api.deps import (
     AccessibleStudent,
     Admin,
     CurrentUser,
+    GuardiansStudent,
     Limiter,
     Parent,
     Session,
@@ -22,10 +23,14 @@ from app.core.errors import AppError
 from app.core.rate_limit import RateLimiter, Rule, enforce, rate_limited, rule
 from app.core.security import normalize_link_code
 from app.schemas.auth import (
+    AccountActiveRequest,
     AdminCreateUserRequest,
     AdminParentOut,
+    AdminSetPasswordRequest,
     AuthorizeRequest,
     AuthorizeResponse,
+    ChangePasswordRequest,
+    GuardianOut,
     LogoutRequest,
     MeOut,
     ParentChildOut,
@@ -209,6 +214,42 @@ async def logout(body: LogoutRequest, session: Session) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.post(
+    "/auth/password",
+    response_model=TokenResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "WRONG_PASSWORD"},
+        **R401,
+        **R429,
+    },
+)
+async def change_password(
+    body: ChangePasswordRequest,
+    user: CurrentUser,
+    session: Session,
+    settings: SettingsDep,
+    limiter: Limiter,
+) -> TokenResponse:
+    """Зміна власного пароля (дорослі). Сесії на інших пристроях обриваються, у відповіді —
+    нова пара токенів для цього. Невдалі спроби обмежені, як і вхід (`RATE_LIMIT_LOGIN_*`)."""
+    rules = [
+        rule(
+            "pwd:user",
+            str(user.id),
+            settings.rate_limit_login_account,
+            settings.rate_limit_window_s,
+        )
+    ]
+    return await _limited(
+        limiter,
+        rules,
+        lambda: service.change_password(
+            session, user, body.current_password, body.new_password, settings
+        ),
+        failed={"WRONG_PASSWORD"},
+    )
+
+
 @router.get("/auth/me", response_model=MeOut, responses=R401)
 async def me(user: CurrentUser, session: Session) -> MeOut:
     """Поточний користувач. Для учня додає `class_id`: без нього не запитати «Рюкзак»."""
@@ -309,6 +350,21 @@ async def pin_reset(klass: StaffClass, student_id: uuid.UUID, session: Session) 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.patch(
+    "/classes/{class_id}/students/{student_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={**R401, **R403, **R404},
+)
+async def set_student_active(
+    klass: StaffClass, student_id: uuid.UUID, body: AccountActiveRequest, session: Session
+) -> Response:
+    """Вимкнути (напр. фейковий учень) чи увімкнути доступ учня (вчитель класу або адмін).
+    Вимкнений учень не входить, його сесії обриваються; у списку класу він лишається з
+    `is_active = false`. Ідемпотентно."""
+    await service.set_student_active(session, klass, student_id, body.is_active)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post(
     "/students/{student_id}/parent-link-codes",
     response_model=ParentLinkCodeResponse,
@@ -328,6 +384,7 @@ async def create_parent_link_code(
     response_model=ParentLinkResponse,
     responses={
         400: {"model": ErrorResponse, "description": "INVALID_LINK_CODE"},
+        409: {"model": ErrorResponse, "description": "GUARDIAN_LIMIT"},
         **R401,
         **R403,
         **R429,
@@ -341,7 +398,9 @@ async def parent_link(
     settings: SettingsDep,
     limiter: Limiter,
 ):
-    """Прив'язує батьків до дитини за кодом від вчителя. Повторний виклик ідемпотентний.
+    """Прив'язує батьків до дитини за кодом від вчителя. Повторний виклик ідемпотентний
+    (і оновлює `relation`). До дитини можна прив'язати щонайбільше `PARENT_LINK_MAX_ADULTS`
+    дорослих (5): понад це — 409 `GUARDIAN_LIMIT`, код не згорає.
     Невдалі коди обмежені на акаунт батьків і на IP (`RATE_LIMIT_PARENT_LINK*` за
     `RATE_LIMIT_WINDOW_S`); понад ліміт — 429 з `Retry-After`."""
     window = settings.rate_limit_window_s
@@ -352,12 +411,49 @@ async def parent_link(
     child = await _limited(
         limiter,
         rules,
-        lambda: service.link_parent(session, parent, body.code),
+        lambda: service.link_parent(session, parent, body.code, settings, body.relation),
         failed={"INVALID_LINK_CODE"},
     )
     return ParentLinkResponse(
         child_id=child.id, display_name=child.display_name, last_name=child.last_name
     )
+
+
+@router.get(
+    "/students/{student_id}/guardians",
+    response_model=list[GuardianOut],
+    responses={**R401, **R403, **R404},
+)
+async def student_guardians(
+    user: CurrentUser, student: GuardiansStudent, session: Session
+) -> list[GuardianOut]:
+    """Дорослі, прив'язані до дитини, у порядку прив'язки. Бачать вчитель класу, адмін школи й
+    батьки цієї дитини; email — лише вчитель і адміністрація."""
+    staff = user.role in ("teacher", "admin")
+    return [
+        GuardianOut(
+            parent_id=parent.id,
+            display_name=parent.display_name,
+            last_name=parent.last_name,
+            email=parent.email if staff else None,
+            relation=link.relation,
+            linked_at=link.linked_at,
+        )
+        for parent, link in await service.list_guardians(session, student)
+    ]
+
+
+@router.delete(
+    "/students/{student_id}/guardians/{parent_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={**R401, **R403, **R404},
+)
+async def unlink_guardian(
+    staff: Staff, student: AccessibleStudent, parent_id: uuid.UUID, session: Session
+) -> Response:
+    """Відв'язує дорослого від дитини (вчитель класу або адмін школи). Ідемпотентно."""
+    await service.unlink_guardian(session, student, parent_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/parent/children", response_model=list[ParentChildOut], responses={**R401, **R403})
@@ -410,13 +506,58 @@ async def admin_list_users(
     role: Annotated[Literal["teacher", "admin", "student"] | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    include_inactive: bool = False,
 ) -> list[UserOut]:
     """Активні користувачі школи адміна (напр. `?role=teacher` для призначення на клас),
     за прізвищем та ім'ям. Батьки до школи не прив'язані й тут не показуються."""
     if admin.school_id is None:
         raise AppError("FORBIDDEN", "Admin is not attached to a school", status_code=403)
-    users = await school_service.list_school_users(session, admin.school_id, role, limit, offset)
+    users = await school_service.list_school_users(
+        session, admin.school_id, role, limit, offset, include_inactive
+    )
     return [UserOut.model_validate(u) for u in users]
+
+
+@router.patch(
+    "/admin/users/{user_id}",
+    response_model=UserOut,
+    responses={
+        409: {"model": ErrorResponse, "description": "CANNOT_CHANGE_SELF"},
+        **R401,
+        **R403,
+        **R404,
+    },
+)
+async def admin_set_user_active(
+    user_id: uuid.UUID, body: AccountActiveRequest, admin: Admin, session: Session
+) -> UserOut:
+    """Увімкнути чи вимкнути доступ користувача школи (вчитель, адмін, учень, батьки школи).
+    Вимкнення одразу обриває всі сесії. Ідемпотентно."""
+    user = await service.school_user(session, admin, user_id)
+    return UserOut.model_validate(
+        await service.set_user_active(session, admin, user, body.is_active)
+    )
+
+
+@router.post(
+    "/admin/users/{user_id}/password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        422: {"model": ErrorResponse, "description": "STUDENT_HAS_NO_PASSWORD"},
+        **R401,
+        **R403,
+        **R404,
+    },
+)
+async def admin_set_password(
+    user_id: uuid.UUID, body: AdminSetPasswordRequest, admin: Admin, session: Session
+) -> Response:
+    """Новий пароль дорослого (забув пароль). Усі його сесії обриваються; пароль адміністрація
+    передає людині сама."""
+    await service.set_password(
+        session, await service.school_user(session, admin, user_id), body.password
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 def _child_out(child, klass) -> ParentChildOut:
