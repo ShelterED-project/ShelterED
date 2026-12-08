@@ -55,7 +55,7 @@ export default function SettingsPage() {
             </ul>
           </section>
 
-          <div className="grid gap-5 xl:grid-cols-2 xl:items-start xl:gap-6">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 xl:items-start xl:gap-6">
             <div className="flex flex-col gap-5 xl:gap-6">
               <ProfileSection classes={classes} />
               <ClassesSection classes={classes} activeId={active?.id ?? null} onSelect={setSelected} />
