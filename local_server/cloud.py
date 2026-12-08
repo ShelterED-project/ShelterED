@@ -224,6 +224,15 @@ class CloudClient:
                 return str(other)
         raise CloudError(r.status_code, r.text[:500])
 
+    def close_session(self, class_id: str, session_id: str) -> bool:
+        """Закриває перекличку в хмарі (ідемпотентно). False — такої сесії в хмарі немає."""
+        r = self.request("POST", f"/classes/{class_id}/rollcall/{session_id}/close")
+        if r.status_code == 200:
+            return True
+        if r.status_code == 404:
+            return False
+        raise CloudError(r.status_code, r.text[:500])
+
     def send_events(self, events: list[dict]) -> list[dict]:
         r = self.request(
             "POST", "/sync/events", json={"sent_at": iso_utc(utcnow()), "events": events}

@@ -175,6 +175,7 @@
                 Перекличка триває з {{ session.started_at | kyiv('%H:%M') }}
             {% elif session %}
                 Перекличку завершено о {{ session.ended_at | kyiv('%H:%M') }}
+                {% if not session.closed_in_cloud %}<span class="muted">· у хмарі закриється після синхронізації</span>{% endif %}
             {% else %}
                 Перекличку ще не розпочато
             {% endif %}
