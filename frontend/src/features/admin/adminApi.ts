@@ -14,6 +14,30 @@ export interface SchoolUser {
   school_id: string | null
 }
 
+/** Дитина батьків у цій школі */
+export interface ParentChild {
+  child_id: string
+  display_name: string
+  last_name: string | null
+  class_id: string | null
+  class_name: string | null
+}
+
+/** Батьки школи (GET /admin/parents): створені адміністрацією або привʼязані до учнів школи. */
+export interface SchoolParent {
+  id: string
+  display_name: string
+  last_name: string | null
+  email: string | null
+  /** Акаунт не вимкнено: батьки можуть увійти */
+  is_active: boolean
+  created_at: string
+  /** Останній вхід; null — ще не входили (або так давно, що сесії вже стерто) */
+  last_login_at: string | null
+  /** Лише діти цієї школи; порожньо — ще нікого не привʼязали */
+  children: ParentChild[]
+}
+
 export interface ClassFields {
   name: string
   grade: number
@@ -80,13 +104,18 @@ export interface AlertLog {
   alerts: AlertLogEntry[]
 }
 
-/** Найбільша сторінка /admin/users і /alerts на бекенді. */
+/** Найбільша сторінка /admin/users, /admin/parents і /alerts на бекенді. */
 const PAGE_LIMIT = 200
 
 export const adminApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     schoolUsers: build.query<SchoolUser[], ListedRole | undefined>({
       query: (role) => ({ url: '/admin/users', params: { limit: PAGE_LIMIT, ...(role ? { role } : {}) } }),
+      providesTags: ['Users'],
+    }),
+    // Тег Users: після створення батьків через «Додати користувача» список оновлюється.
+    schoolParents: build.query<SchoolParent[], void>({
+      query: () => ({ url: '/admin/parents', params: { limit: PAGE_LIMIT } }),
       providesTags: ['Users'],
     }),
     alertLocations: build.query<SchoolAlertLocations, string>({
@@ -153,6 +182,7 @@ export const adminApi = baseApi.injectEndpoints({
 
 export const {
   useSchoolUsersQuery,
+  useSchoolParentsQuery,
   useAlertLocationsQuery,
   useSaveAlertLocationsMutation,
   useCreateClassMutation,

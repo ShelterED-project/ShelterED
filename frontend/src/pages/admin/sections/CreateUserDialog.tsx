@@ -42,7 +42,7 @@ export default function CreateUserDialog({ open, onClose }: Props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<Errors>({})
-  const [created, setCreated] = useState<string>()
+  const [created, setCreated] = useState<{ name: string; role: Role }>()
   const [createUser, { isLoading, error, reset }] = useCreateUserMutation()
 
   useEffect(() => {
@@ -73,7 +73,7 @@ export default function CreateUserDialog({ open, onClose }: Props) {
         role,
         password,
       }).unwrap()
-      setCreated(`${user.display_name} ${user.last_name ?? ''}`.trim())
+      setCreated({ name: `${user.display_name} ${user.last_name ?? ''}`.trim(), role })
       setFirstName('')
       setLastName('')
       setEmail('')
@@ -164,7 +164,9 @@ export default function CreateUserDialog({ open, onClose }: Props) {
         )}
         {created && (
           <p role="status" className="text-sm text-parchment">
-            Користувача {created} створено. Можна додати наступного.
+            {created.role === 'parent'
+              ? `Акаунт батьків ${created.name} створено: вони вже можуть увійти з цією поштою й паролем. Дитину побачать після привʼязки кодом від вчителя. Батьки є у списку з фільтром «Батьки».`
+              : `Користувача ${created.name} створено. Можна додати наступного.`}
           </p>
         )}
 

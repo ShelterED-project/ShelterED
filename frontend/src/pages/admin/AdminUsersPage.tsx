@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import iconSearch from '@/assets/admin/search.svg'
-import { useSchoolUsersQuery } from '@/features/admin/adminApi'
-import type { ListedRole } from '@/features/admin/adminApi'
+import { useSchoolParentsQuery, useSchoolUsersQuery } from '@/features/admin/adminApi'
+import type { ListedRole, SchoolParent, SchoolUser } from '@/features/admin/adminApi'
 import { userInitials, userName } from '@/features/admin/format'
 import { useClassesQuery } from '@/features/teacher/teacherApi'
+import { shortDateLabel } from '@/shared/lib/date'
 import { loading, offline, roleLabels, usersPage as t } from './content'
 import AdminHeader from './sections/AdminHeader'
 import AdminSidebar from './sections/AdminSidebar'
@@ -11,18 +12,47 @@ import AdminTabs from './sections/AdminTabs'
 import CreateUserDialog from './sections/CreateUserDialog'
 import MobileGreeting from './sections/MobileGreeting'
 
-const filters: (ListedRole | 'all')[] = ['all', 'teacher', 'admin', 'student']
+type Filter = ListedRole | 'parent' | 'all'
+type Row = { kind: 'user'; user: SchoolUser } | { kind: 'parent'; parent: SchoolParent }
+
+const filters: Filter[] = ['all', 'teacher', 'admin', 'student', 'parent']
 
 /** Пошук без урахування регістру й апострофів (ʼ, ’, ' пишуть по-різному). */
 function normalize(text: string): string {
   return text.toLocaleLowerCase('uk').replace(/[ʼ’'`]/g, '')
 }
 
+function rowPerson(row: Row): SchoolUser | SchoolParent {
+  return row.kind === 'user' ? row.user : row.parent
+}
+
+/** Як на бекенді: за прізвищем (без прізвища в кінці), потім за імʼям. */
+function byName(a: Row, b: Row): number {
+  const x = rowPerson(a)
+  const y = rowPerson(b)
+  if (!x.last_name !== !y.last_name) return x.last_name ? -1 : 1
+  return (x.last_name ?? '').localeCompare(y.last_name ?? '', 'uk') || x.display_name.localeCompare(y.display_name, 'uk')
+}
+
+function ParentAccess({ parent }: { parent: SchoolParent }) {
+  const { access } = t.parent
+  if (!parent.is_active) return <span className="text-danger">{access.disabled}</span>
+  if (!parent.last_login_at) return <span className="text-muted">{access.neverLoggedIn}</span>
+  return <span className="text-safe">{access.active(shortDateLabel(parent.last_login_at))}</span>
+}
+
 export default function AdminUsersPage() {
   const [creating, setCreating] = useState(false)
-  const [role, setRole] = useState<ListedRole | 'all'>('all')
+  const [role, setRole] = useState<Filter>('all')
   const [search, setSearch] = useState('')
-  const users = useSchoolUsersQuery(role === 'all' ? undefined : role, { refetchOnMountOrArgChange: true })
+  const users = useSchoolUsersQuery(role === 'all' || role === 'parent' ? undefined : role, {
+    refetchOnMountOrArgChange: true,
+    skip: role === 'parent',
+  })
+  const parents = useSchoolParentsQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+    skip: role !== 'all' && role !== 'parent',
+  })
   const classes = useClassesQuery()
 
   const teacherClasses = (id: string) =>
@@ -31,8 +61,22 @@ export default function AdminUsersPage() {
       .map((c) => c.name)
       .join(', ')
 
+  // Батьків шукаємо й за імʼям дитини.
   const query = normalize(search.trim())
-  const list = (users.data ?? []).filter((u) => !query || normalize(userName(u)).includes(query))
+  const matches = (row: Row) =>
+    !query ||
+    [rowPerson(row), ...(row.kind === 'parent' ? row.parent.children : [])].some((p) =>
+      normalize(userName(p)).includes(query),
+    )
+  const rows: Row[] = [
+    ...(role === 'parent' ? [] : (users.data ?? []).map((user): Row => ({ kind: 'user', user }))),
+    ...(role === 'all' || role === 'parent'
+      ? (parents.data ?? []).map((parent): Row => ({ kind: 'parent', parent }))
+      : []),
+  ]
+  const list = rows.filter(matches).sort(byName)
+  const isLoading = users.isLoading || parents.isLoading
+  const isError = users.isError || parents.isError
 
   return (
     <div className="flex min-h-screen">
@@ -59,7 +103,7 @@ export default function AdminUsersPage() {
                     role === value ? 'bg-surface-2 text-accent shadow-[inset_0_0_0_1px_var(--color-line-strong)]' : 'text-muted'
                   }`}
                 >
-                  {value === 'all' ? t.filterAll : roleLabels[value]}
+                  {value === 'all' ? t.filterAll : value === 'parent' ? t.parent.role : roleLabels[value]}
                 </button>
               ))}
             </div>
@@ -82,12 +126,12 @@ export default function AdminUsersPage() {
             </div>
           </div>
 
-          {users.isLoading && (
+          {isLoading && (
             <p role="status" className="text-sm text-muted">
               {loading}
             </p>
           )}
-          {users.isError && (
+          {isError && (
             <p role="status" className="text-sm text-muted">
               {offline}
             </p>
@@ -99,20 +143,48 @@ export default function AdminUsersPage() {
               <p className="text-sm text-muted">{t.empty}</p>
             ) : (
               <ul>
-                {list.map((user, i) => (
-                  <li key={user.id} className={`flex items-center gap-3 py-3 ${i > 0 ? 'border-t border-line-soft' : ''}`}>
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 text-xs leading-4 font-semibold text-parchment">
-                      {userInitials(user)}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] leading-[22.5px] font-medium text-parchment">{userName(user)}</span>
-                      <span className="block text-xs leading-4 text-dim">
-                        {roleLabels[user.role]}
-                        {user.role === 'teacher' && teacherClasses(user.id) && ` · ${teacherClasses(user.id)}`}
+                {list.map((row, i) => {
+                  const person = rowPerson(row)
+                  return (
+                    <li key={person.id} className={`flex items-center gap-3 py-3 ${i > 0 ? 'border-t border-line-soft' : ''}`}>
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 text-xs leading-4 font-semibold text-parchment">
+                        {userInitials(person)}
                       </span>
-                    </span>
-                  </li>
-                ))}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] leading-[22.5px] font-medium text-parchment">
+                          {userName(person)}
+                        </span>
+                        {row.kind === 'user' ? (
+                          <span className="block text-xs leading-4 text-dim">
+                            {roleLabels[row.user.role]}
+                            {row.user.role === 'teacher' &&
+                              teacherClasses(row.user.id) &&
+                              ` · ${teacherClasses(row.user.id)}`}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="block truncate text-xs leading-4 text-dim">
+                              {t.parent.role}
+                              {row.parent.email && ` · ${row.parent.email}`}
+                            </span>
+                            <span className="mt-1 block text-xs leading-4 text-muted">
+                              {row.parent.children.length === 0
+                                ? t.parent.noChildren
+                                : t.parent.children(
+                                    row.parent.children
+                                      .map((c) => (c.class_name ? `${userName(c)} (${c.class_name})` : userName(c)))
+                                      .join(', '),
+                                  )}
+                            </span>
+                            <span className="mt-1 block text-xs leading-4 font-semibold">
+                              <ParentAccess parent={row.parent} />
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </section>
