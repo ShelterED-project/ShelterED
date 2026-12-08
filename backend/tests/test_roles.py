@@ -377,16 +377,19 @@ async def test_relation_is_saved_and_updated_by_relink(client: AsyncClient, worl
 async def test_staff_and_parents_see_guardians(client: AsyncClient, world) -> None:
     code = await make_code(client, world.teacher_a, world.student_a)
     await link(client, world.parent_free, code, "father")
-    expected = [str(world.parent_a.id), str(world.parent_free.id)]  # у порядку прив'язки
+    # У тестовій транзакції linked_at однаковий, тож порядок тут не перевіряємо.
+    expected = {str(world.parent_a.id), str(world.parent_free.id)}
     for viewer in (world.teacher_a, world.admin):
         r = await guardians(client, viewer, world.student_a)
         assert r.status_code == 200, (viewer.role, r.text)
-        assert [g["parent_id"] for g in r.json()] == expected
-        assert r.json()[1]["email"] == world.parent_free.email
-        assert r.json()[1]["relation"] == "father" and r.json()[1]["linked_at"]
+        by_id = {g["parent_id"]: g for g in r.json()}
+        assert set(by_id) == expected
+        free = by_id[str(world.parent_free.id)]
+        assert free["email"] == world.parent_free.email
+        assert free["relation"] == "father" and free["linked_at"]
     # Інші батьки дитини бачать, хто ще має доступ, але без email.
     r = await guardians(client, world.parent_a, world.student_a)
-    assert [g["parent_id"] for g in r.json()] == expected
+    assert {g["parent_id"] for g in r.json()} == expected
     assert all(g["email"] is None for g in r.json())
 
 
