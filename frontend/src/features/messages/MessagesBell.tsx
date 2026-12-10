@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
-import iconBell from '@/assets/parent/nav-notifications.svg'
+// Хмарка чату, як у бічному меню: дзвіночок у шапці вчителя вже означає «Тривога».
+import iconBell from '@/assets/parent/nav-messages.svg'
 import { messagesText as t } from './content'
 import { useUnreadCount } from './useUnreadCount'
 
@@ -16,7 +17,7 @@ export function UnreadBadge({ count, className = '' }: { count: number; classNam
   )
 }
 
-/** Дзвіночок у шапці: веде до повідомлень і показує, скільки розмов мають нове. */
+/** Значок повідомлень у шапці: веде до повідомлень і показує, скільки розмов мають нове. */
 export default function MessagesBell({ to }: { to: string }) {
   const count = useUnreadCount()
   return (
