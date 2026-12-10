@@ -8,6 +8,8 @@ import {
 import type { SchoolUser } from '@/features/admin/adminApi'
 import { userName } from '@/features/admin/format'
 import { getErrorMessage } from '@/features/auth/errors'
+import AdminClassSchedule from '@/features/schedule/AdminClassSchedule'
+import { schedule } from '@/features/schedule/content'
 import ClassStudents from '@/features/school/ClassStudents'
 import type { ClassOut } from '@/features/teacher/teacherApi'
 import { dateTimeLabel } from '@/shared/lib/date'
@@ -23,6 +25,7 @@ type Props = { klass: ClassOut; teachers: SchoolUser[] }
 export default function ClassCard({ klass, teachers }: Props) {
   const [editing, setEditing] = useState(false)
   const [showStudents, setShowStudents] = useState(false)
+  const [showSchedule, setShowSchedule] = useState(false)
   const [confirm, dialog] = useConfirm()
   const [update, updateState] = useUpdateClassMutation()
   const [remove, removeState] = useDeleteClassMutation()
@@ -150,6 +153,18 @@ export default function ClassCard({ klass, teachers }: Props) {
           {showStudents ? t.hideStudents : t.showStudents}
         </button>
         {showStudents && <ClassStudents classId={klass.id} />}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          aria-expanded={showSchedule}
+          onClick={() => setShowSchedule((v) => !v)}
+          className="self-start rounded text-sm font-semibold text-muted hover:text-parchment focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+        >
+          {showSchedule ? schedule.hide : schedule.show}
+        </button>
+        {showSchedule && <AdminClassSchedule classId={klass.id} />}
       </div>
     </section>
   )

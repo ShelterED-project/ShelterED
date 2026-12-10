@@ -12,6 +12,8 @@ export interface SchoolUser {
   display_name: string
   last_name: string | null
   school_id: string | null
+  /** false — доступ вимкнено адміністрацією */
+  is_active: boolean
 }
 
 /** Дитина батьків у цій школі */
@@ -113,6 +115,23 @@ export const adminApi = baseApi.injectEndpoints({
       query: (role) => ({ url: '/admin/users', params: { limit: PAGE_LIMIT, ...(role ? { role } : {}) } }),
       providesTags: ['Users'],
     }),
+    /** Усі користувачі школи разом із вимкненими (керування акаунтами) */
+    managedUsers: build.query<SchoolUser[], ListedRole | undefined>({
+      query: (role) => ({
+        url: '/admin/users',
+        params: { limit: PAGE_LIMIT, include_inactive: true, ...(role ? { role } : {}) },
+      }),
+      providesTags: ['Users'],
+    }),
+    // Вимкнення одразу обриває всі сесії користувача; себе вимкнути не можна (409).
+    setUserActive: build.mutation<SchoolUser, { userId: string; isActive: boolean }>({
+      query: ({ userId, isActive }) => ({ url: `/admin/users/${userId}`, method: 'PATCH', body: { is_active: isActive } }),
+      invalidatesTags: ['Users', 'ClassStudents'],
+    }),
+    // Новий пароль дорослого; усі його сесії обриваються.
+    setUserPassword: build.mutation<void, { userId: string; password: string }>({
+      query: ({ userId, password }) => ({ url: `/admin/users/${userId}/password`, method: 'POST', body: { password } }),
+    }),
     // Тег Users: після створення батьків через «Додати користувача» список оновлюється.
     schoolParents: build.query<SchoolParent[], void>({
       query: () => ({ url: '/admin/parents', params: { limit: PAGE_LIMIT } }),
@@ -183,6 +202,9 @@ export const adminApi = baseApi.injectEndpoints({
 export const {
   useSchoolUsersQuery,
   useSchoolParentsQuery,
+  useManagedUsersQuery,
+  useSetUserActiveMutation,
+  useSetUserPasswordMutation,
   useAlertLocationsQuery,
   useSaveAlertLocationsMutation,
   useCreateClassMutation,

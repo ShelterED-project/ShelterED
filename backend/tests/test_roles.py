@@ -352,6 +352,90 @@ async def test_parent_children_list(client: AsyncClient, world) -> None:
     assert await status_of(client, "GET", "/parent/children", None) == 401
 
 
+# ---------- дорослі, прив'язані до дитини (#57) ----------
+
+
+async def link(client: AsyncClient, parent: User, code: str, relation: str | None = None):
+    body = {"code": code} | ({"relation": relation} if relation else {})
+    return await client.post("/parent/link", json=body, headers=auth_header(parent))
+
+
+async def guardians(client: AsyncClient, viewer: User, student: User):
+    return await client.get(f"/students/{student.id}/guardians", headers=auth_header(viewer))
+
+
+async def test_relation_is_saved_and_updated_by_relink(client: AsyncClient, world) -> None:
+    code = await make_code(client, world.teacher_a, world.student_a)
+    assert (await link(client, world.parent_free, code, "grandparent")).status_code == 200
+    assert (await link(client, world.parent_free, code, "guardian")).status_code == 200
+    r = await guardians(client, world.teacher_a, world.student_a)
+    by_id = {g["parent_id"]: g for g in r.json()}
+    assert by_id[str(world.parent_free.id)]["relation"] == "guardian"
+    assert (await link(client, world.parent_free, code, "uncle")).status_code == 422
+
+
+async def test_staff_and_parents_see_guardians(client: AsyncClient, world) -> None:
+    code = await make_code(client, world.teacher_a, world.student_a)
+    await link(client, world.parent_free, code, "father")
+    # У тестовій транзакції linked_at однаковий, тож порядок тут не перевіряємо.
+    expected = {str(world.parent_a.id), str(world.parent_free.id)}
+    for viewer in (world.teacher_a, world.admin):
+        r = await guardians(client, viewer, world.student_a)
+        assert r.status_code == 200, (viewer.role, r.text)
+        by_id = {g["parent_id"]: g for g in r.json()}
+        assert set(by_id) == expected
+        free = by_id[str(world.parent_free.id)]
+        assert free["email"] == world.parent_free.email
+        assert free["relation"] == "father" and free["linked_at"]
+    # Інші батьки дитини бачать, хто ще має доступ, але без email.
+    r = await guardians(client, world.parent_a, world.student_a)
+    assert {g["parent_id"] for g in r.json()} == expected
+    assert all(g["email"] is None for g in r.json())
+
+
+async def test_guardians_are_hidden_from_others(client: AsyncClient, world, factory) -> None:
+    stranger = await factory.adult("parent", None)
+    for viewer in (world.student_a, world.teacher_b, world.other_admin, stranger):
+        r = await guardians(client, viewer, world.student_a)
+        assert r.status_code == 403, viewer.role
+
+
+async def test_staff_unlinks_guardian(client: AsyncClient, world) -> None:
+    url = f"/students/{world.student_a.id}/guardians/{world.parent_a.id}"
+    for user in (world.parent_a, world.student_a, world.teacher_b, world.other_admin):
+        assert (await client.delete(url, headers=auth_header(user))).status_code == 403
+    for _ in range(2):  # ідемпотентно
+        r = await client.delete(url, headers=auth_header(world.teacher_a))
+        assert r.status_code == 204
+    assert (await guardians(client, world.admin, world.student_a)).json() == []
+    # Відв'язані батьки втрачають доступ до дитини.
+    url = f"/test/students/{world.student_a.id}"
+    assert await status_of(client, "GET", url, world.parent_a) == 403
+
+
+async def test_admin_unlinks_guardian(client: AsyncClient, world) -> None:
+    url = f"/students/{world.student_a.id}/guardians/{world.parent_a.id}"
+    assert (await client.delete(url, headers=auth_header(world.admin))).status_code == 204
+
+
+async def test_guardian_limit(client: AsyncClient, world, factory) -> None:
+    # parent_a уже прив'язаний: ще 4 — до межі в 5.
+    for _ in range(4):
+        parent = await factory.adult("parent", None)
+        code = await make_code(client, world.teacher_a, world.student_a)
+        assert (await link(client, parent, code)).status_code == 200
+    extra = await factory.adult("parent", None)
+    code = await make_code(client, world.teacher_a, world.student_a)
+    r = await link(client, extra, code)
+    assert r.status_code == 409 and r.json()["error"]["code"] == "GUARDIAN_LIMIT"
+    # Код не згорів: після відв'язування когось ним можна скористатися.
+    await client.delete(
+        f"/students/{world.student_a.id}/guardians/{world.parent_a.id}",
+        headers=auth_header(world.teacher_a),
+    )
+    assert (await link(client, extra, code)).status_code == 200
+
+
 async def test_only_parents_can_link(client: AsyncClient, world) -> None:
     code = await make_code(client, world.teacher_a, world.student_a)
     for user in (world.teacher_a, world.student_b, world.admin):

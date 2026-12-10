@@ -21,7 +21,7 @@ export default function TeacherPage() {
           <MobileGreeting />
           <AlertBanner />
           <Kpis linkToRollCall />
-          <div className="grid gap-5 xl:grid-cols-2 xl:items-start xl:gap-6">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2 xl:items-start xl:gap-6">
             <ScheduleCard />
             <GapsCard />
           </div>

@@ -247,7 +247,7 @@ async def test_class_students_roster_for_teacher_only(client, world) -> None:
     assert resp.status_code == 200, resp.text
     ids = {s["student_id"] for s in resp.json()}
     assert str(world.student_a.id) in ids
-    assert set(resp.json()[0]) == {"student_id", "display_name", "last_name"}
+    assert set(resp.json()[0]) == {"student_id", "display_name", "last_name", "is_active"}
     for user in (world.student_a, world.parent_a, world.teacher_b):
         r = await client.get(f"/classes/{klass.id}/students", headers=auth_header(user))
         assert r.status_code == 403, (user.role, r.status_code)

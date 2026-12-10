@@ -1,7 +1,11 @@
+import { useCurrentUser } from '@/features/auth/useCurrentUser'
 import { childLabel, useParentChildren } from '@/features/parent/useParentChildren'
+import ParentDeletionCard from '@/features/privacy/ParentDeletionCard'
+import Guardians from '@/features/school/Guardians'
 import { settingsTitle } from '@/pages/settings/content'
 import DeviceCard from '@/pages/settings/sections/DeviceCard'
 import ProfileCard from '@/pages/settings/sections/ProfileCard'
+import ChangePasswordCard from '@/pages/settings/sections/ChangePasswordCard'
 import SignOutCard from '@/pages/settings/sections/SignOutCard'
 import { card, heading } from '@/pages/settings/sections/styles'
 import { parentSettings as t } from './content'
@@ -13,6 +17,7 @@ import TopBar from './sections/TopBar'
 
 export default function ParentSettingsPage() {
   const { children, selected, select } = useParentChildren()
+  const me = useCurrentUser()
 
   return (
     <div className="flex min-h-screen">
@@ -34,18 +39,25 @@ export default function ParentSettingsPage() {
                     {children.map((child, i) => (
                       <li
                         key={child.child_id}
-                        className={`py-3 text-[15px] font-semibold text-parchment ${i > 0 ? 'border-t border-line-soft' : ''}`}
+                        className={`flex flex-col gap-2 py-3 ${i > 0 ? 'border-t border-line-soft' : ''}`}
                       >
-                        {childLabel(child)}
+                        <p className="text-[15px] font-semibold text-parchment">{childLabel(child)}</p>
+                        <div className="rounded-lg bg-surface-2 px-3 py-2">
+                          <p className="text-xs font-semibold text-muted">{t.access}</p>
+                          <Guardians studentId={child.child_id} meId={me?.id} />
+                        </div>
                       </li>
                     ))}
                   </ul>
                 )}
+                {children.length > 0 && <p className="text-xs text-dim">{t.accessNote}</p>}
               </section>
               <LinkChild onLinked={select} />
             </div>
             <div className="flex flex-col gap-5 xl:gap-6">
               <DeviceCard />
+              <ParentDeletionCard childList={children} />
+              <ChangePasswordCard />
               <SignOutCard />
             </div>
           </div>

@@ -211,6 +211,26 @@ async def test_unread_counts_only_foreign_messages_until_read(client, world) -> 
     assert conv["last_message"]["body"] == "Відповідь"
 
 
+async def test_unread_is_per_conversation(client, world, factory) -> None:
+    """#55: прочитана розмова не скидає непрочитане в іншій, і дві прочитані не дають 500."""
+    second_parent = await factory.parent_of(world.student_a)
+    ids = [
+        (await send(client, parent, teacher_id=world.teacher_a.id)).json()["conversation_id"]
+        for parent in (world.parent_a, second_parent)
+    ]
+    assert await unread(client, world.teacher_a) == 2
+
+    headers = auth_header(world.teacher_a)
+    await client.post(f"/conversations/{ids[0]}/read", headers=headers)
+    assert await unread(client, world.teacher_a) == 1
+    counts = {c["id"]: c["unread_count"] for c in await conversations(client, world.teacher_a)}
+    assert counts == {ids[0]: 0, ids[1]: 1}
+
+    await client.post(f"/conversations/{ids[1]}/read", headers=headers)
+    assert await unread(client, world.teacher_a) == 0
+    assert all(c["unread_count"] == 0 for c in await conversations(client, world.teacher_a))
+
+
 async def test_admin_inbox_unread_is_per_admin(client, world, factory) -> None:
     second_admin = await factory.adult("admin", world.school, "Друга")
     r = await send(client, world.parent_a, school_id=world.school.id)

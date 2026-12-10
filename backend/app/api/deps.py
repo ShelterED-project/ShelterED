@@ -97,10 +97,20 @@ async def get_cabinet_student(
     return await get_accessible_student(student_id, user, session)
 
 
+async def get_guardians_student(
+    student_id: uuid.UUID,
+    user: Annotated[User, Depends(require_roles("parent", "teacher", "admin"))],
+    session: Session,
+) -> User:
+    """Хто прив'язаний до дитини: вчитель класу, адмін школи й батьки цієї дитини (учень — ні)."""
+    return await get_accessible_student(student_id, user, session)
+
+
 AccessibleClass = Annotated[SchoolClass, Depends(get_accessible_class)]
 StaffClass = Annotated[SchoolClass, Depends(get_staff_class)]
 AccessibleStudent = Annotated[User, Depends(get_accessible_student)]
 CabinetStudent = Annotated[User, Depends(get_cabinet_student)]
+GuardiansStudent = Annotated[User, Depends(get_guardians_student)]
 
 
 async def get_admin_class(class_id: uuid.UUID, user: Admin, session: Session) -> SchoolClass:

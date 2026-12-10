@@ -49,7 +49,7 @@ export type KpiIcon = 'shelter' | 'safe' | 'clock' | 'queue'
 
 export const kpis: { id: 'in_shelter' | 'safe' | 'no_response' | 'queue'; label: string; icon: KpiIcon; accent?: boolean }[] = [
   { id: 'in_shelter', label: 'В укритті', icon: 'shelter', accent: true },
-  { id: 'safe', label: 'В безпеці вдома', icon: 'safe' },
+  { id: 'safe', label: 'У безпеці вдома', icon: 'safe' },
   { id: 'no_response', label: 'Ще не відмітились', icon: 'clock' },
   { id: 'queue', label: 'Записів у черзі', icon: 'queue' },
 ]
@@ -70,7 +70,7 @@ export const rollCall = {
   loading: 'Завантаження…',
   states: {
     in_shelter: { state: 'shelter', label: 'В укритті' },
-    safe: { state: 'safe', label: 'В безпеці' },
+    safe: { state: 'safe', label: 'У безпеці' },
     no_response: { state: 'pending', label: 'Ще не відмітився' },
   } as Record<'in_shelter' | 'safe' | 'no_response', { state: RollCallState; label: string }>,
 }
@@ -113,7 +113,7 @@ export const classMap = {
   loading: 'Завантаження…',
   offline: 'Немає звʼязку, показано останні отримані дані.',
   progress: {
-    title: 'Прогрес по уроках',
+    title: 'Прогрес за уроками',
     empty: 'Уроків у розкладі до сьогодні ще немає.',
     completed: (done: number, total: number) => `Завершили ${done} з ${total}`,
     avgProgress: (pct: number) => `Середній прогрес ${pct}%`,
@@ -124,7 +124,7 @@ export const classMap = {
   tests: {
     title: 'Тести',
     empty: 'Тестів у класу ще немає.',
-    passScore: (pct: number) => `Склав — від ${pct}%`,
+    passScore: (pct: number) => `Зараховано — від ${pct}%`,
     window: (hours: number) => `Вікно ${hours} год`,
     noWindow: 'Без вікна',
     deadline: (time: string) => `до ${time}`,
@@ -142,7 +142,7 @@ export const classMap = {
 }
 
 export const testStatus: Record<'passed' | 'not_passed' | 'closing_soon' | 'pending', string> = {
-  passed: 'Склав',
+  passed: 'Зараховано',
   not_passed: 'Не склав',
   closing_soon: 'Вікно закривається',
   pending: 'Ще не здав',
@@ -233,9 +233,16 @@ export const teacherSettings = {
     title: (className: string) => `Учні класу · ${className}`,
     text: 'Код для батьків одноразовий і діє 7 днів: батьки вводять його в «Налаштування → Додати дитину». Скинутий PIN учень задасть заново при наступному вході.',
     parentCode: 'Код для батьків',
+    guardians: 'Дорослі',
+    guardiansTitle: 'Мають доступ до дитини',
+    deactivate: 'Вимкнути доступ',
+    activate: 'Увімкнути доступ',
+    inactive: 'доступ вимкнено',
+    confirmDeactivate: (name: string) =>
+      `Вимкнути доступ для ${name}? Учень не зможе увійти й не потрапить у перекличку. Увімкнути можна будь-коли.`,
     resetPin: 'Скинути PIN',
     confirmReset: (name: string) => `Скинути PIN для ${name}? Учень задасть новий при наступному вході.`,
-    pinReset: 'PIN скинуто: учень задасть новий при вході',
+    pinReset: 'PIN скинуто: учень задасть новий під час входу',
     copy: 'Копіювати',
     copied: 'Скопійовано',
     until: (code: string, date: string) => `${code} · діє до ${date}`,

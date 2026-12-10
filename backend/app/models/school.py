@@ -139,7 +139,14 @@ class ClassMembership(Base):
 
 class ParentChild(Base):
     __tablename__ = "parent_child"
-    __table_args__ = (Index("ix_parent_child_child_id", "child_id"),)
+    __table_args__ = (
+        Index("ix_parent_child_child_id", "child_id"),
+        CheckConstraint(
+            "relation IS NULL OR relation IN "
+            "('mother', 'father', 'grandparent', 'sibling', 'guardian', 'other')",
+            name="relation",
+        ),
+    )
 
     parent_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True
@@ -148,6 +155,9 @@ class ParentChild(Base):
         ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True
     )
     linked_at: Mapped[dt.datetime] = mapped_column(server_default=func.now())
+    # Ким дорослий доводиться дитині (вказують батьки під час прив'язки, `ParentRelation`);
+    # NULL — прив'язано до появи поля.
+    relation: Mapped[str | None]
 
 
 class ScheduleSlot(TimestampMixin, Base):

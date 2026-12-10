@@ -3,6 +3,8 @@ import type { SubmitEvent } from 'react'
 import { useParentLinkMutation } from '@/features/auth/authApi'
 import { getErrorMessage } from '@/features/auth/errors'
 import { childName } from '@/features/parent/useParentChildren'
+import { relationLabels } from '@/features/school/relations'
+import type { ParentRelation } from '@/features/school/schoolApi'
 import { linkChild as t } from '../content'
 
 type Props = {
@@ -12,8 +14,11 @@ type Props = {
   empty?: boolean
 }
 
+const relations = Object.entries(relationLabels) as [ParentRelation, string][]
+
 export default function LinkChild({ onLinked, empty = false }: Props) {
   const [code, setCode] = useState('')
+  const [relation, setRelation] = useState<ParentRelation | ''>('')
   const [fieldError, setFieldError] = useState<string>()
   const [added, setAdded] = useState<string>()
   const [link, { isLoading, error }] = useParentLinkMutation()
@@ -25,13 +30,18 @@ export default function LinkChild({ onLinked, empty = false }: Props) {
       setFieldError(t.required)
       return
     }
+    if (!relation) {
+      setFieldError(t.relationRequired)
+      return
+    }
     setFieldError(undefined)
     setAdded(undefined)
     try {
       // Повторний виклик з тим самим кодом ідемпотентний; список дітей оновиться за тегом Children.
-      const child = await link({ code: value }).unwrap()
+      const child = await link({ code: value, relation }).unwrap()
       setAdded(childName(child))
       setCode('')
+      setRelation('')
       onLinked(child.child_id)
     } catch {
       // Текст помилки береться зі стану мутації нижче.
@@ -51,8 +61,8 @@ export default function LinkChild({ onLinked, empty = false }: Props) {
         <p className="mt-1 text-sm leading-5 text-dim">{empty ? t.emptyText : t.text}</p>
       </div>
 
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 sm:flex-row">
-        <div className="flex-1">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
+        <div>
           <label htmlFor="link-code" className="sr-only">
             {t.placeholder}
           </label>
@@ -69,13 +79,34 @@ export default function LinkChild({ onLinked, empty = false }: Props) {
             className={`h-12 w-full rounded-[10px] border bg-oil px-4 text-base text-parchment outline-none placeholder:text-dim focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40 ${message ? 'border-danger' : 'border-line'}`}
           />
         </div>
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="flex h-12 items-center justify-center rounded-[10px] bg-accent px-6 font-bold text-oil focus-visible:ring-2 focus-visible:ring-parchment focus-visible:outline-none disabled:opacity-60"
-        >
-          {isLoading ? t.submitting : t.submit}
-        </button>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex-1">
+            <label htmlFor="link-relation" className="sr-only">
+              {t.relation}
+            </label>
+            <select
+              id="link-relation"
+              value={relation}
+              onChange={(e) => setRelation(e.target.value as ParentRelation | '')}
+              aria-invalid={fieldError === t.relationRequired ? true : undefined}
+              className={`h-12 w-full rounded-[10px] border bg-oil px-3 text-base text-parchment outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40 ${fieldError === t.relationRequired ? 'border-danger' : 'border-line'}`}
+            >
+              <option value="">{t.relationPlaceholder}</option>
+              {relations.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="flex h-12 items-center justify-center rounded-[10px] bg-accent px-6 font-bold text-oil focus-visible:ring-2 focus-visible:ring-parchment focus-visible:outline-none disabled:opacity-60"
+          >
+            {isLoading ? t.submitting : t.submit}
+          </button>
+        </div>
       </form>
 
       {message && (

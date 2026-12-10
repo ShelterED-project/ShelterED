@@ -16,8 +16,9 @@ from sqlalchemy.orm import Session
 import config
 import database
 import sync_worker
+import teacher_auth
 from cloud import CloudClient, CloudError, LoginFailed
-from models import STATUSES, LocalSession, Mark, RosterStudent, active_session, get_state
+from models import STATUSES, LocalSession, Mark, RosterStudent, State, active_session, get_state
 from utils import to_kyiv, utcnow, uuid7
 
 log = logging.getLogger("shelter.web")
@@ -129,10 +130,38 @@ def forget_me():
 
 # ---------- вчитель ----------
 
+LOCKED_MSG = "Введіть PIN вчителя."
+
+
+def unlocked(request: Request, state: State) -> bool:
+    return teacher_auth.is_unlocked(state, request.cookies.get(teacher_auth.COOKIE))
+
+
+def with_teacher_cookie(response: RedirectResponse, state: State) -> RedirectResponse:
+    response.set_cookie(
+        teacher_auth.COOKIE,
+        teacher_auth.issue_cookie(state),
+        max_age=teacher_auth.SESSION_S,
+        httponly=True,
+        samesite="strict",
+    )
+    return response
+
+
+def client_key(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
 
 @app.get("/teacher", response_class=HTMLResponse)
 def teacher_dashboard(request: Request, msg: str | None = None, db: Session = Depends(get_db)):
     state = get_state(db)
+    if not unlocked(request, state):
+        # Без PIN — лише форми входу: ні списку учнів, ні кнопок керування.
+        return templates.TemplateResponse(
+            request=request,
+            name="teacher_locked.html",
+            context={"state": state, "has_pin": bool(state.teacher_pin_hash), "msg": msg},
+        )
     session = active_session(db) or (
         db.query(LocalSession).order_by(LocalSession.started_at.desc()).first()
     )
@@ -170,11 +199,43 @@ def teacher_dashboard(request: Request, msg: str | None = None, db: Session = De
     )
 
 
+@app.post("/teacher/unlock")
+def teacher_unlock(request: Request, pin: str = Form(""), db: Session = Depends(get_db)):
+    state = get_state(db)
+    key = client_key(request)
+    wait = teacher_auth.limiter.retry_after(key)
+    if wait:
+        return redirect("/teacher", f"Забагато невдалих спроб. Спробуйте через {wait} с.")
+    if not teacher_auth.check_pin(pin.strip(), state.teacher_pin_hash):
+        teacher_auth.limiter.fail(key)
+        return redirect("/teacher", "Невірний PIN.")
+    teacher_auth.limiter.reset(key)
+    return with_teacher_cookie(redirect("/teacher"), state)
+
+
+@app.post("/teacher/lock")
+def teacher_lock():
+    response = redirect("/teacher", "Панель заблоковано.")
+    response.delete_cookie(teacher_auth.COOKIE)
+    return response
+
+
 @app.post("/teacher/connect")
 def teacher_connect(
-    email: str = Form(...), password: str = Form(...), db: Session = Depends(get_db)
+    request: Request,
+    email: str = Form(...),
+    password: str = Form(...),
+    pin: str = Form(""),
+    db: Session = Depends(get_db),
 ):
+    """Вхід вчителя в ShelterED. Без розблокованої панелі (перше підключення, забутий PIN)
+    новий PIN обов'язковий; з розблокованою — порожній PIN лишає старий."""
     state = get_state(db)
+    pin = pin.strip()
+    if pin and not teacher_auth.valid_pin(pin):
+        return redirect("/teacher", "PIN — від 4 до 8 цифр.")
+    if not pin and not unlocked(request, state):
+        return redirect("/teacher", "Задайте PIN для панелі вчителя (4–8 цифр).")
     old_class = state.class_id
     try:
         with CloudClient(db, state) as cloud:
@@ -190,8 +251,12 @@ def teacher_connect(
         return redirect("/teacher", f"Хмара відповіла помилкою HTTP {e.status}.")
     if state.class_id != old_class:
         _reset_class_cache(db)
+    if pin:
+        teacher_auth.set_pin(state, pin)
+        db.commit()
+    teacher_auth.limiter.reset(client_key(request))
     sync_worker.wake()
-    return redirect("/teacher", "Підключено до ShelterED.")
+    return with_teacher_cookie(redirect("/teacher", "Підключено до ShelterED."), state)
 
 
 def _reset_class_cache(db: Session) -> None:
@@ -203,8 +268,12 @@ def _reset_class_cache(db: Session) -> None:
 
 
 @app.post("/teacher/class")
-def teacher_choose_class(class_id: str = Form(...), db: Session = Depends(get_db)):
+def teacher_choose_class(
+    request: Request, class_id: str = Form(...), db: Session = Depends(get_db)
+):
     state = get_state(db)
+    if not unlocked(request, state):
+        return redirect("/teacher", LOCKED_MSG)
     classes = {c["id"]: c["name"] for c in json.loads(state.classes_json or "[]")}
     if class_id not in classes:
         return redirect("/teacher")
@@ -219,16 +288,20 @@ def teacher_choose_class(class_id: str = Form(...), db: Session = Depends(get_db
 
 
 @app.post("/teacher/disconnect")
-def teacher_disconnect(db: Session = Depends(get_db)):
+def teacher_disconnect(request: Request, db: Session = Depends(get_db)):
     state = get_state(db)
+    if not unlocked(request, state):
+        return redirect("/teacher", LOCKED_MSG)
     state.access_token = state.refresh_token = state.access_expires_at = None
     db.commit()
     return redirect("/teacher", "Відключено від ShelterED. Несинхронізовані відмітки збережено.")
 
 
 @app.post("/teacher/start")
-def teacher_start(db: Session = Depends(get_db)):
+def teacher_start(request: Request, db: Session = Depends(get_db)):
     state = get_state(db)
+    if not unlocked(request, state):
+        return redirect("/teacher", LOCKED_MSG)
     if not state.class_id:
         return redirect("/teacher", "Спершу підключіться до ShelterED і оберіть клас.")
     if active_session(db) is None:
@@ -253,7 +326,9 @@ def teacher_start(db: Session = Depends(get_db)):
 
 
 @app.post("/teacher/finish")
-def teacher_finish(db: Session = Depends(get_db)):
+def teacher_finish(request: Request, db: Session = Depends(get_db)):
+    if not unlocked(request, get_state(db)):
+        return redirect("/teacher", LOCKED_MSG)
     session = active_session(db)
     if session:
         session.ended_at = utcnow()
@@ -262,7 +337,9 @@ def teacher_finish(db: Session = Depends(get_db)):
 
 
 @app.post("/teacher/sync")
-def teacher_sync_now():
+def teacher_sync_now(request: Request, db: Session = Depends(get_db)):
+    if not unlocked(request, get_state(db)):
+        return redirect("/teacher", LOCKED_MSG)
     sync_worker.wake()
     return redirect("/teacher", "Синхронізацію запущено.")
 

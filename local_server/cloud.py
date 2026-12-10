@@ -201,7 +201,8 @@ class CloudClient:
         """
         r = self.request("GET", f"/classes/{class_id}/students")
         if r.status_code == 200 and isinstance(r.json(), list):
-            return [_student(s) for s in r.json()]
+            # Учнів із вимкненим доступом (фейкові акаунти) у перекличку не беремо.
+            return [_student(s) for s in r.json() if s.get("is_active", True)]
         if r.status_code != 404:
             raise CloudError(r.status_code, r.text[:500])
 
@@ -222,6 +223,15 @@ class CloudClient:
             other = (error.get("details") or {}).get("session_id")
             if error.get("code") == "ROLLCALL_ALREADY_OPEN" and other:
                 return str(other)
+        raise CloudError(r.status_code, r.text[:500])
+
+    def close_session(self, class_id: str, session_id: str) -> bool:
+        """Закриває перекличку в хмарі (ідемпотентно). False — такої сесії в хмарі немає."""
+        r = self.request("POST", f"/classes/{class_id}/rollcall/{session_id}/close")
+        if r.status_code == 200:
+            return True
+        if r.status_code == 404:
+            return False
         raise CloudError(r.status_code, r.text[:500])
 
     def send_events(self, events: list[dict]) -> list[dict]:

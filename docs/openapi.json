@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "AccountActiveRequest": {
+        "description": "Увімкнути або вимкнути доступ. Вимкнення одразу обриває всі сесії користувача.",
+        "examples": [
+          {
+            "is_active": false
+          }
+        ],
+        "properties": {
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_active"
+        ],
+        "title": "AccountActiveRequest",
+        "type": "object"
+      },
       "ActiveAlertsOut": {
         "description": "Запасний шлях для клієнта, який не отримав пуш (B7.5).",
         "examples": [
@@ -202,6 +221,27 @@
           "children"
         ],
         "title": "AdminParentOut",
+        "type": "object"
+      },
+      "AdminSetPasswordRequest": {
+        "description": "Новий пароль дорослого від адміністрації (забув пароль); передається людині вручну.",
+        "examples": [
+          {
+            "password": "new-secret-1"
+          }
+        ],
+        "properties": {
+          "password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "AdminSetPasswordRequest",
         "type": "object"
       },
       "AlertClassRollCall": {
@@ -1481,6 +1521,34 @@
         "title": "CardUpdate",
         "type": "object"
       },
+      "ChangePasswordRequest": {
+        "examples": [
+          {
+            "current_password": "old-secret-1",
+            "new_password": "new-secret-1"
+          }
+        ],
+        "properties": {
+          "current_password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "ChangePasswordRequest",
+        "type": "object"
+      },
       "ChildRef": {
         "properties": {
           "class_name": {
@@ -1812,6 +1880,11 @@
           "display_name": {
             "title": "Display Name",
             "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
           },
           "last_name": {
             "anyOf": [
@@ -2691,6 +2764,86 @@
         "title": "GapTopic",
         "type": "object"
       },
+      "GuardianOut": {
+        "description": "Дорослий, прив'язаний до дитини.",
+        "examples": [
+          {
+            "display_name": "Марія",
+            "email": "maria@example.com",
+            "last_name": "Петренко",
+            "linked_at": "2026-12-01T09:00:00Z",
+            "parent_id": "0192f0a0-0000-7000-8000-0000000000bb",
+            "relation": "mother"
+          }
+        ],
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "linked_at": {
+            "format": "date-time",
+            "title": "Linked At",
+            "type": "string"
+          },
+          "parent_id": {
+            "format": "uuid",
+            "title": "Parent Id",
+            "type": "string"
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mother",
+                  "father",
+                  "grandparent",
+                  "sibling",
+                  "guardian",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation"
+          }
+        },
+        "required": [
+          "parent_id",
+          "display_name",
+          "last_name",
+          "email",
+          "relation",
+          "linked_at"
+        ],
+        "title": "GuardianOut",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -3340,6 +3493,11 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
           },
           "last_name": {
             "anyOf": [
@@ -4898,7 +5056,8 @@
       "ParentLinkRequest": {
         "examples": [
           {
-            "code": "P4Q7Z2"
+            "code": "P4Q7Z2",
+            "relation": "mother"
           }
         ],
         "properties": {
@@ -4907,6 +5066,25 @@
             "minLength": 1,
             "title": "Code",
             "type": "string"
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mother",
+                  "father",
+                  "grandparent",
+                  "sibling",
+                  "guardian",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation"
           }
         },
         "required": [
@@ -8286,6 +8464,11 @@
             "title": "Id",
             "type": "string"
           },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
           "last_name": {
             "anyOf": [
               {
@@ -8589,6 +8772,16 @@
               "title": "Offset",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "include_inactive",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Inactive",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -8738,6 +8931,207 @@
           }
         ],
         "summary": "Admin Create User",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/admin/users/{user_id}": {
+      "patch": {
+        "description": "Увімкнути чи вимкнути доступ користувача школи (вчитель, адмін, учень, батьки школи).\nВимкнення одразу обриває всі сесії. Ідемпотентно.",
+        "operationId": "admin_set_user_active_admin_users__user_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountActiveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Недостатньо прав"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не знайдено"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "CANNOT_CHANGE_SELF"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Admin Set User Active",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/admin/users/{user_id}/password": {
+      "post": {
+        "description": "Новий пароль дорослого (забув пароль). Усі його сесії обриваються; пароль адміністрація\nпередає людині сама.",
+        "operationId": "admin_set_password_admin_users__user_id__password_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSetPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Недостатньо прав"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не знайдено"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "STUDENT_HAS_NO_PASSWORD"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Admin Set Password",
         "tags": [
           "auth"
         ]
@@ -9660,6 +10054,100 @@
           }
         ],
         "summary": "Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/password": {
+      "post": {
+        "description": "Зміна власного пароля (дорослі). Сесії на інших пристроях обриваються, у відповіді —\nнова пара токенів для цього. Невдалі спроби обмежені, як і вхід (`RATE_LIMIT_LOGIN_*`).",
+        "operationId": "change_password_auth_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "WRONG_PASSWORD"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "RATE_LIMITED: забагато невдалих спроб; повторити після `Retry-After` с",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Password",
         "tags": [
           "auth"
         ]
@@ -12867,6 +13355,108 @@
         "summary": "List Class Students",
         "tags": [
           "school"
+        ]
+      }
+    },
+    "/classes/{class_id}/students/{student_id}": {
+      "patch": {
+        "description": "Вимкнути (напр. фейковий учень) чи увімкнути доступ учня (вчитель класу або адмін).\nВимкнений учень не входить, його сесії обриваються; у списку класу він лишається з\n`is_active = false`. Ідемпотентно.",
+        "operationId": "set_student_active_classes__class_id__students__student_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "class_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Class Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountActiveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Недостатньо прав"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не знайдено"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Student Active",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -17151,7 +17741,7 @@
     },
     "/parent/link": {
       "post": {
-        "description": "Прив'язує батьків до дитини за кодом від вчителя. Повторний виклик ідемпотентний.\nНевдалі коди обмежені на акаунт батьків і на IP (`RATE_LIMIT_PARENT_LINK*` за\n`RATE_LIMIT_WINDOW_S`); понад ліміт — 429 з `Retry-After`.",
+        "description": "Прив'язує батьків до дитини за кодом від вчителя. Повторний виклик ідемпотентний\n(і оновлює `relation`). До дитини можна прив'язати щонайбільше `PARENT_LINK_MAX_ADULTS`\nдорослих (5): понад це — 409 `GUARDIAN_LIMIT`, код не згорає.\nНевдалі коди обмежені на акаунт батьків і на IP (`RATE_LIMIT_PARENT_LINK*` за\n`RATE_LIMIT_WINDOW_S`); понад ліміт — 429 з `Retry-After`.",
         "operationId": "parent_link_parent_link_post",
         "requestBody": {
           "content": {
@@ -17203,6 +17793,16 @@
               }
             },
             "description": "Недостатньо прав"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "GUARDIAN_LIMIT"
           },
           "422": {
             "content": {
@@ -17984,6 +18584,191 @@
         "summary": "Create Request",
         "tags": [
           "privacy"
+        ]
+      }
+    },
+    "/students/{student_id}/guardians": {
+      "get": {
+        "description": "Дорослі, прив'язані до дитини, у порядку прив'язки. Бачать вчитель класу, адмін школи й\nбатьки цієї дитини; email — лише вчитель і адміністрація.",
+        "operationId": "student_guardians_students__student_id__guardians_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GuardianOut"
+                  },
+                  "title": "Response Student Guardians Students  Student Id  Guardians Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Недостатньо прав"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не знайдено"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Student Guardians",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/students/{student_id}/guardians/{parent_id}": {
+      "delete": {
+        "description": "Відв'язує дорослого від дитини (вчитель класу або адмін школи). Ідемпотентно.",
+        "operationId": "unlink_guardian_students__student_id__guardians__parent_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не автентифіковано"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Недостатньо прав"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Не знайдено"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unlink Guardian",
+        "tags": [
+          "auth"
         ]
       }
     },

@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import iconSearch from '@/assets/admin/search.svg'
-import { useSchoolParentsQuery, useSchoolUsersQuery } from '@/features/admin/adminApi'
+import { useManagedUsersQuery, useSchoolParentsQuery } from '@/features/admin/adminApi'
 import type { ListedRole, SchoolParent, SchoolUser } from '@/features/admin/adminApi'
 import { userInitials, userName } from '@/features/admin/format'
+import { useCurrentUser } from '@/features/auth/useCurrentUser'
+import AdminDeletionQueue from '@/features/privacy/AdminDeletionQueue'
 import { useClassesQuery } from '@/features/teacher/teacherApi'
 import { shortDateLabel } from '@/shared/lib/date'
-import { loading, offline, roleLabels, usersPage as t } from './content'
+import { accounts, loading, offline, roleLabels, usersPage as t } from './content'
+import AccountActions from './sections/AccountActions'
 import AdminHeader from './sections/AdminHeader'
 import AdminSidebar from './sections/AdminSidebar'
 import AdminTabs from './sections/AdminTabs'
@@ -45,7 +48,9 @@ export default function AdminUsersPage() {
   const [creating, setCreating] = useState(false)
   const [role, setRole] = useState<Filter>('all')
   const [search, setSearch] = useState('')
-  const users = useSchoolUsersQuery(role === 'all' || role === 'parent' ? undefined : role, {
+  const me = useCurrentUser()
+  // Разом із вимкненими: їм можна повернути доступ.
+  const users = useManagedUsersQuery(role === 'all' || role === 'parent' ? undefined : role, {
     refetchOnMountOrArgChange: true,
     skip: role === 'parent',
   })
@@ -146,7 +151,10 @@ export default function AdminUsersPage() {
                 {list.map((row, i) => {
                   const person = rowPerson(row)
                   return (
-                    <li key={person.id} className={`flex items-center gap-3 py-3 ${i > 0 ? 'border-t border-line-soft' : ''}`}>
+                    <li
+                      key={person.id}
+                      className={`flex flex-wrap items-center gap-x-3 gap-y-2 py-3 ${i > 0 ? 'border-t border-line-soft' : ''}`}
+                    >
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 text-xs leading-4 font-semibold text-parchment">
                         {userInitials(person)}
                       </span>
@@ -160,6 +168,9 @@ export default function AdminUsersPage() {
                             {row.user.role === 'teacher' &&
                               teacherClasses(row.user.id) &&
                               ` · ${teacherClasses(row.user.id)}`}
+                            {!row.user.is_active && (
+                              <span className="font-semibold text-danger"> · {accounts.inactive}</span>
+                            )}
                           </span>
                         ) : (
                           <>
@@ -182,6 +193,14 @@ export default function AdminUsersPage() {
                           </>
                         )}
                       </span>
+                      {person.id !== me?.id && (
+                        <AccountActions
+                          userId={person.id}
+                          name={userName(person)}
+                          isActive={person.is_active}
+                          adult={row.kind === 'parent' || row.user.role !== 'student'}
+                        />
+                      )}
                     </li>
                   )
                 })}
@@ -189,6 +208,7 @@ export default function AdminUsersPage() {
             )}
           </section>
           <p className="text-xs text-dim">{t.parentsNote}</p>
+          <AdminDeletionQueue />
         </main>
       </div>
       <AdminTabs activeId="more" />

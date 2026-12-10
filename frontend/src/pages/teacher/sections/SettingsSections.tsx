@@ -9,7 +9,9 @@ import {
   useClassStudentsQuery,
   useCreateParentLinkCodeMutation,
   useResetStudentPinMutation,
+  useSetStudentActiveMutation,
 } from '@/features/school/schoolApi'
+import Guardians from '@/features/school/Guardians'
 import type { ParentLinkCode } from '@/features/school/schoolApi'
 import { requestSync } from '@/features/sync/syncOutbox'
 import { useConnection } from '@/features/sync/useConnection'
@@ -149,10 +151,12 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
   const { data: students, isLoading, isError } = useClassStudentsQuery(klass.id, { refetchOnMountOrArgChange: true })
   const [create] = useCreateParentLinkCodeMutation()
   const [resetPin] = useResetStudentPinMutation()
+  const [setActive] = useSetStudentActiveMutation()
   const [confirm, dialog] = useConfirm()
   const [notes, setNotes] = useState<Record<string, StudentNote>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [guardiansOf, setGuardiansOf] = useState<string | null>(null)
   const { copied, copy } = useCopy()
 
   const run = async (key: string, studentId: string, action: () => Promise<StudentNote>) => {
@@ -177,6 +181,19 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
       await resetPin({ classId: klass.id, studentId }).unwrap()
       return { kind: 'pin' }
     })
+  }
+
+  const toggleActive = async (studentId: string, name: string, isActive: boolean) => {
+    if (isActive && !(await confirm(t.students.confirmDeactivate(name)))) return
+    setBusy(`active:${studentId}`)
+    setError(null)
+    try {
+      await setActive({ classId: klass.id, studentId, isActive: !isActive }).unwrap()
+    } catch (e) {
+      setError(getErrorMessage(e as Parameters<typeof getErrorMessage>[0]) || t.students.error)
+    } finally {
+      setBusy(null)
+    }
   }
 
   return (
@@ -208,15 +225,30 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
                 {initials(student.display_name, student.last_name)}
               </span>
               <div className="flex min-w-0 flex-1 flex-col">
-                <p className="truncate text-sm leading-5 font-semibold text-parchment">{name}</p>
+                <p
+                  className={`truncate text-sm leading-5 font-semibold ${student.is_active ? 'text-parchment' : 'text-dim'}`}
+                >
+                  {name}
+                  {!student.is_active && (
+                    <span className="ml-2 text-xs font-semibold text-danger">{t.students.inactive}</span>
+                  )}
+                </p>
                 {status && (
                   <p role="status" className={`text-xs leading-4 select-all ${code ? 'text-accent' : 'text-safe'}`}>
                     {status}
                   </p>
                 )}
               </div>
-              {/* На телефоні кнопки переносяться під імʼя, щоб не тиснути його. */}
-              <div className="flex w-full gap-2 pl-12 sm:w-auto sm:pl-0">
+              {/* Кнопки під імʼям: у колонці налаштувань три кнопки поруч стискають імʼя. */}
+              <div className="flex w-full flex-wrap gap-2 pl-12">
+                <button
+                  type="button"
+                  aria-expanded={guardiansOf === student.student_id}
+                  onClick={() => setGuardiansOf((id) => (id === student.student_id ? null : student.student_id))}
+                  className={`${smallButton} h-9 text-xs`}
+                >
+                  {t.students.guardians}
+                </button>
                 {code ? (
                   <button
                     type="button"
@@ -247,7 +279,23 @@ export function StudentsSection({ klass }: { klass: ClassOut }) {
                   {busy === `pin:${student.student_id}` && <Spinner />}
                   {t.students.resetPin}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => void toggleActive(student.student_id, name, student.is_active)}
+                  disabled={busy !== null}
+                  aria-busy={busy === `active:${student.student_id}`}
+                  className={`${smallButton} h-9 text-xs`}
+                >
+                  {busy === `active:${student.student_id}` && <Spinner />}
+                  {student.is_active ? t.students.deactivate : t.students.activate}
+                </button>
               </div>
+              {guardiansOf === student.student_id && (
+                <div className="ml-12 w-[calc(100%-3rem)] rounded-lg bg-surface-2 px-3 py-2">
+                  <p className="text-xs font-semibold text-muted">{t.students.guardiansTitle}</p>
+                  <Guardians studentId={student.student_id} canUnlink />
+                </div>
+              )}
             </li>
           )
         })}
