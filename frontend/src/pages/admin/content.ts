@@ -38,7 +38,6 @@ export const kpis = {
     label: 'Тривог за тиждень',
     hint: (minutes: number) => (minutes === 0 ? 'тривог не було' : `разом ${minutesLabel(minutes)}`),
   },
-  servers: { label: 'Локальні сервери', value: '—', hint: 'Моніторинг серверів зʼявиться пізніше' },
 }
 
 export const classes = {
@@ -229,7 +228,6 @@ export const sidebarNav: { id: NavId; label: string }[] = [
   { id: 'users', label: 'Користувачі' },
   { id: 'alarms', label: 'Журнал тривог' },
   { id: 'messages', label: 'Повідомлення' },
-  { id: 'servers', label: 'Локальні сервери' },
   { id: 'settings', label: 'Налаштування школи' },
 ]
 
