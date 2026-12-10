@@ -73,7 +73,26 @@ function useOnline(): boolean {
   }, [])
   return online
 }
-
+function LocalServerCard() {
+  const t = localServer
+  return (
+    <section className={card}>
+      <div className="flex items-start gap-3">
+        <img src={iconServer} alt="" className="mt-0.5 size-6 shrink-0" />
+        <h2 className={heading}>{t.title}</h2>
+      </div>
+      <p className="text-sm text-dim">{t.text}</p>
+      <a
+        href="http://192.168.137.1:8080/teacher"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex h-11 items-center justify-center rounded-[10px] border border-line-strong text-sm font-semibold text-parchment hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+      >
+        Відкрити локальний сервер укриття
+      </a>
+    </section>
+  )
+}
 export default function SyncPage() {
   const { days, isLoading, isOffline, updatedAt, isFetching, refresh } = useClassReadiness()
   const online = useOnline()
@@ -156,7 +175,7 @@ export default function SyncPage() {
                 </button>
               </section>
 
-              <ComingSoonCard title={localServer.title} soon={localServer.soon} text={localServer.text} icon={iconServer} />
+               <LocalServerCard />
               <ComingSoonCard title={qrSync.title} soon={qrSync.soon} text={qrSync.text} />
             </div>
           </div>
