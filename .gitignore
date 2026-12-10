@@ -80,6 +80,7 @@ temp/
 
 # ===== Claude Code (особисті інструкції) =====
 CLAUDE.local.md
+superpowers/
 
 # ===== Операційні системи =====
 .DS_Store
