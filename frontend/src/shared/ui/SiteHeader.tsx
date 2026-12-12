@@ -51,20 +51,20 @@ function SignInMenu() {
       {open && (
         <div
           id="sign-in-menu"
-          className="absolute inset-x-0 top-full flex flex-col gap-3 border-b border-line-soft bg-oil px-4 pt-3 pb-4 md:inset-x-auto md:right-0 md:top-[calc(100%+8px)] md:w-80 md:rounded-[16px] md:border md:p-4"
+          className="absolute inset-x-0 top-full flex flex-col gap-2 border-b border-line-soft bg-oil px-4 pt-3 pb-4 md:inset-x-auto md:right-0 md:top-[calc(100%+8px)] md:w-64 md:rounded-[14px] md:border md:p-3"
         >
-          <p className="text-sm text-muted">Хто ви? Оберіть свій вхід:</p>
+          <p className="text-sm text-muted md:text-[13px]">Хто ви? Оберіть свій вхід:</p>
           {entries.map((e) => (
             <Link
               key={e.to}
               to={e.to}
               onClick={() => setOpen(false)}
-              className={`flex min-h-16 flex-col justify-center rounded-[14px] border px-4 py-3 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none ${
+              className={`flex min-h-14 flex-col justify-center rounded-[12px] border px-4 py-2.5 md:min-h-0 md:rounded-[10px] md:px-3 md:py-2 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none ${
                 e.primary ? 'border-accent bg-accent text-oil' : 'border-line-strong bg-surface text-parchment'
               }`}
             >
-              <span className="text-[17px] leading-6 font-bold">{e.title} →</span>
-              <span className={`text-sm leading-5 ${e.primary ? 'text-oil/80' : 'text-muted'}`}>{e.text}</span>
+              <span className="text-base leading-6 font-bold md:text-[15px] md:leading-5">{e.title} →</span>
+              <span className={`text-sm leading-5 md:text-[13px] md:leading-[18px] ${e.primary ? 'text-oil/80' : 'text-muted'}`}>{e.text}</span>
             </Link>
           ))}
         </div>
