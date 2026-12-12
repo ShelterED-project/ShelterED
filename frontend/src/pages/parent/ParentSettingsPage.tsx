@@ -5,7 +5,7 @@ import Guardians from '@/features/school/Guardians'
 import { settingsTitle } from '@/pages/settings/content'
 import DeviceCard from '@/pages/settings/sections/DeviceCard'
 import ProfileCard from '@/pages/settings/sections/ProfileCard'
-import ChangePasswordCard from '@/pages/settings/sections/ChangePasswordCard'
+import ChangePasswordButton from '@/pages/settings/sections/ChangePasswordButton'
 import SignOutCard from '@/pages/settings/sections/SignOutCard'
 import { card, heading } from '@/pages/settings/sections/styles'
 import { parentSettings as t } from './content'
@@ -29,7 +29,9 @@ export default function ParentSettingsPage() {
           <h1 className="font-heading text-[26px] leading-[32.5px] text-parchment md:hidden">{settingsTitle}</h1>
           <div className="grid gap-5 xl:grid-cols-2 xl:items-start xl:gap-6">
             <div className="flex flex-col gap-5 xl:gap-6">
-              <ProfileCard />
+              <ProfileCard>
+                <ChangePasswordButton />
+              </ProfileCard>
               <section className={card}>
                 <h2 className={heading}>{t.childrenTitle}</h2>
                 {children.length === 0 ? (
@@ -57,7 +59,6 @@ export default function ParentSettingsPage() {
             <div className="flex flex-col gap-5 xl:gap-6">
               <DeviceCard />
               <ParentDeletionCard childList={children} />
-              <ChangePasswordCard />
               {/* Вихід лише без сайдбару: від md у сайдбарі вже є «Вийти». */}
               <div className="md:hidden">
                 <SignOutCard />

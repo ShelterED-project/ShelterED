@@ -21,8 +21,8 @@ export default function ProfileCard({ note = t.note, children }: { note?: string
           <dd className="text-sm text-dim">{t.roles[user.role]}</dd>
         </dl>
       </div>
-      {children}
       {note && <p className="text-sm text-muted">{note}</p>}
+      {children}
     </section>
   )
 }

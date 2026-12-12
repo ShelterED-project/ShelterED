@@ -40,6 +40,8 @@ export const device = {
 
 export const changePassword = {
   title: 'Пароль',
+  open: 'Змінити пароль',
+  close: 'Закрити',
   current: 'Поточний пароль',
   next: 'Новий пароль',
   hint: 'Від 8 символів. На інших пристроях доведеться увійти знову.',

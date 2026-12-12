@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useCurrentUser } from '@/features/auth/useCurrentUser'
 import DeviceCard from '@/pages/settings/sections/DeviceCard'
-import ChangePasswordCard from '@/pages/settings/sections/ChangePasswordCard'
 import ProfileCard from '@/pages/settings/sections/ProfileCard'
+import ChangePasswordButton from '@/pages/settings/sections/ChangePasswordButton'
 import SignOutCard from '@/pages/settings/sections/SignOutCard'
 import { schoolSettings as t } from './content'
 import AdminHeader from './sections/AdminHeader'
@@ -27,8 +27,9 @@ export default function AdminSettingsPage() {
           <div className="grid gap-5 xl:grid-cols-2 xl:items-start xl:gap-6">
             <div className="flex flex-col gap-5 xl:gap-6">
               {/* Підказка «напишіть адміністрації школи» адміну адресована б йому самому. */}
-              <ProfileCard note={null} />
-              <ChangePasswordCard />
+              <ProfileCard note={null}>
+                <ChangePasswordButton />
+              </ProfileCard>
             </div>
             <div className="flex flex-col gap-5 xl:gap-6">
               <DeviceCard />
