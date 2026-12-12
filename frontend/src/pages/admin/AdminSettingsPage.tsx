@@ -26,11 +26,17 @@ export default function AdminSettingsPage() {
           {user?.school_id && <SchoolAlertsCard schoolId={user.school_id} />}
           <div className="grid gap-5 xl:grid-cols-2 xl:items-start xl:gap-6">
             <div className="flex flex-col gap-5 xl:gap-6">
-              <ProfileCard />
+              {/* Підказка «напишіть адміністрації школи» адміну адресована б йому самому. */}
+              <ProfileCard note={null} />
               <ChangePasswordCard />
-              <SignOutCard />
             </div>
-            <DeviceCard />
+            <div className="flex flex-col gap-5 xl:gap-6">
+              <DeviceCard />
+              {/* Вихід — у самому низу і лише без сайдбару: від md у сайдбарі вже є «Вийти». */}
+              <div className="md:hidden">
+                <SignOutCard />
+              </div>
+            </div>
           </div>
         </main>
       </div>

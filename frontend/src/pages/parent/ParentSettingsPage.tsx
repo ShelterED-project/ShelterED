@@ -58,7 +58,10 @@ export default function ParentSettingsPage() {
               <DeviceCard />
               <ParentDeletionCard childList={children} />
               <ChangePasswordCard />
-              <SignOutCard />
+              {/* Вихід лише без сайдбару: від md у сайдбарі вже є «Вийти». */}
+              <div className="md:hidden">
+                <SignOutCard />
+              </div>
             </div>
           </div>
         </main>

@@ -51,6 +51,9 @@ export const kpis = {
 export const week = {
   title: 'Навчання дитини за тиждень',
   range: 'останні 7 днів',
+  // Хвилини — плановий час завершених за день модулів (backend StudyTime), а не час на екрані.
+  hint: 'Число над стовпчиком — хвилини уроків, які дитина завершила за день.',
+  value: (minutes: number) => `${minutes} хв`,
   minutes: (day: string, minutes: number) => `${day}: ${minutes} хв`,
   empty: 'За останній тиждень дитина ще не проходила уроків.',
 }
@@ -86,12 +89,6 @@ export const linkChild = {
   submit: 'Додати',
   submitting: 'Перевіряємо…',
   added: (name: string) => `Дитину ${name} додано.`,
-}
-
-export const rollCallLog = {
-  title: 'Журнал переклички дитини',
-  soon: 'Буде пізніше',
-  text: 'Історія відміток за минулі тривоги. Поки видно лише поточну відмітку дитини вгорі сторінки.',
 }
 
 export const teacherMessage = {

@@ -3,8 +3,8 @@ import { useCurrentUser } from '@/features/auth/useCurrentUser'
 import { profile as t } from '../content'
 import { card, heading } from './styles'
 
-/** Хто увійшов. Дані з локальної сесії, тож картка працює без мережі. */
-export default function ProfileCard({ note = t.note, children }: { note?: string; children?: ReactNode }) {
+/** Хто увійшов. Дані з локальної сесії, тож картка працює без мережі. note={null} — без підказки. */
+export default function ProfileCard({ note = t.note, children }: { note?: string | null; children?: ReactNode }) {
   const user = useCurrentUser()
   if (!user) return null
   return (
@@ -22,7 +22,7 @@ export default function ProfileCard({ note = t.note, children }: { note?: string
         </dl>
       </div>
       {children}
-      <p className="text-sm text-muted">{note}</p>
+      {note && <p className="text-sm text-muted">{note}</p>}
     </section>
   )
 }

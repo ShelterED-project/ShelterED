@@ -28,20 +28,23 @@ export default function WeekChart({ progress, className = '' }: { progress: Stud
       {empty ? (
         <p className="text-sm text-muted">{week.empty}</p>
       ) : (
-        <div className="flex items-end gap-2 px-1 md:gap-5">
-          {days.map((d) => (
-            <div key={d.day} className="flex min-w-0 flex-1 flex-col items-center gap-2">
-              <span className="text-xs text-muted">{d.minutes > 0 ? d.minutes : ''}</span>
-              <div role="img" aria-label={week.minutes(weekday(d.day), d.minutes)} className="flex h-[150px] w-11 max-w-full flex-col justify-end">
-                <div
-                  className={`w-full rounded-md ${d.minutes > 0 ? 'bg-accent' : 'bg-line-strong'}`}
-                  style={{ height: Math.max(4, Math.round((d.minutes / max) * MAX_BAR)) }}
-                />
+        <>
+          <div className="flex items-end gap-2 px-1 md:gap-5">
+            {days.map((d) => (
+              <div key={d.day} className="flex min-w-0 flex-1 flex-col items-center gap-2">
+                <span className="text-xs whitespace-nowrap text-muted">{d.minutes > 0 ? week.value(d.minutes) : ''}</span>
+                <div role="img" aria-label={week.minutes(weekday(d.day), d.minutes)} className="flex h-[150px] w-11 max-w-full flex-col justify-end">
+                  <div
+                    className={`w-full rounded-md ${d.minutes > 0 ? 'bg-accent' : 'bg-line-strong'}`}
+                    style={{ height: Math.max(4, Math.round((d.minutes / max) * MAX_BAR)) }}
+                  />
+                </div>
+                <span className="text-xs text-dim">{weekday(d.day)}</span>
               </div>
-              <span className="text-xs text-dim">{weekday(d.day)}</span>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+          <p className="text-xs text-dim">{week.hint}</p>
+        </>
       )}
     </section>
   )
