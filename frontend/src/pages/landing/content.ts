@@ -20,6 +20,7 @@ export const footerLinks: FooterLink[] = [
   { label: 'Приватність' },
   { label: 'Екстрена допомога' },
   { label: 'Контакти' },
+  { href: 'https://github.com/ShelterED-project/ShelterED', label: 'GitHub' },
 ]
 
 export const steps = [

@@ -32,12 +32,12 @@ export default function LoginPage() {
 
   return (
     <AuthLayout bubble="Привіт! Я кріт Мамай. Увійди — і продовжимо маршрут.">
-      <p className="text-xs font-bold tracking-[2px] text-accent uppercase">Вхід</p>
-      <h1 className="mt-2 font-heading text-[36px] leading-[1.15] tracking-[-0.56px] text-parchment md:text-[56px]">
-        З поверненням
+      <p className="text-xs font-bold tracking-[2px] text-accent uppercase">Вхід з поштою</p>
+      <h1 className="mt-2 font-heading text-[26px] leading-[1.25] text-balance text-parchment lg:text-[32px]">
+        Для вчителів, батьків і школи
       </h1>
       <p className="mt-2 text-[15px] leading-6 text-muted">
-        Увійдіть, щоб завантажити пакет уроків і бути готовими до тривоги.
+        Після входу відкриється ваш кабінет: клас і уроки, безпека й прогрес дитини або дашборд школи.
       </p>
 
       <form onSubmit={onSubmit} noValidate className="mt-6 flex flex-col gap-5">

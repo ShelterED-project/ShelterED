@@ -10,7 +10,12 @@ export default function SiteFooter({ links }: { links: FooterLink[] }) {
         <nav aria-label="Нижня навігація" className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-muted">
           {links.map((l) =>
             l.href ? (
-              <a key={l.label} href={l.href} className="hover:text-parchment">
+              <a
+                key={l.label}
+                href={l.href}
+                className="hover:text-parchment"
+                {...(l.href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}
+              >
                 {l.label}
               </a>
             ) : (

@@ -7,14 +7,14 @@ import Button from './Button'
 
 export type NavLink = { href: string; label: string }
 
-/** Два входи: учні — за кодом класу, дорослі — з поштою. На телефоні — з поясненням, кому який. */
+/** Два входи: учні — за кодом класу, дорослі — з поштою. У меню — з поясненням, кому який. */
 const entries = [
   { to: '/register', title: 'Я учень', text: 'Вхід за кодом класу від вчителя', primary: true },
-  { to: '/login', title: 'Вчитель, батьки, школа', text: 'Вхід з електронною поштою', primary: false },
+  { to: '/login', title: 'Я вчитель, батьки чи школа', text: 'Вхід з електронною поштою', primary: false },
 ]
 
-/** Телефон: одна кнопка «Увійти», під нею дві картки входу. */
-function MobileSignIn() {
+/** Одна коротка кнопка «Увійти», під нею дві картки входу. */
+function SignInMenu() {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
@@ -35,11 +35,11 @@ function MobileSignIn() {
   }, [open])
 
   return (
-    <div ref={box} className="md:hidden">
+    <div ref={box} className="md:relative">
       <button
         type="button"
         aria-expanded={open}
-        aria-controls="mobile-sign-in"
+        aria-controls="sign-in-menu"
         onClick={() => setOpen((v) => !v)}
         className="flex h-11 items-center gap-2 rounded-[10px] bg-accent px-4 text-[15px] font-bold text-oil focus-visible:ring-2 focus-visible:ring-parchment focus-visible:outline-none"
       >
@@ -50,21 +50,21 @@ function MobileSignIn() {
       </button>
       {open && (
         <div
-          id="mobile-sign-in"
-          className="absolute inset-x-0 top-full flex flex-col gap-3 border-b border-line-soft bg-oil px-4 pt-3 pb-4"
+          id="sign-in-menu"
+          className="absolute inset-x-0 top-full flex flex-col gap-2 border-b border-line-soft bg-oil px-4 pt-3 pb-4 md:inset-x-auto md:right-0 md:top-[calc(100%+8px)] md:w-max md:rounded-[14px] md:border md:p-3"
         >
-          <p className="text-sm text-muted">Хто ви? Оберіть свій вхід:</p>
+          <p className="text-sm text-muted md:text-[13px]">Хто ви? Оберіть свій вхід:</p>
           {entries.map((e) => (
             <Link
               key={e.to}
               to={e.to}
               onClick={() => setOpen(false)}
-              className={`flex min-h-16 flex-col justify-center rounded-[14px] border px-4 py-3 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none ${
+              className={`flex min-h-14 flex-col justify-center rounded-[12px] border px-4 py-2.5 md:min-h-0 md:rounded-[10px] md:px-3 md:py-2 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none ${
                 e.primary ? 'border-accent bg-accent text-oil' : 'border-line-strong bg-surface text-parchment'
               }`}
             >
-              <span className="text-[17px] leading-6 font-bold">{e.title} →</span>
-              <span className={`text-sm leading-5 ${e.primary ? 'text-oil/80' : 'text-muted'}`}>{e.text}</span>
+              <span className="text-base leading-6 font-bold md:text-[15px] md:leading-5">{e.title} →</span>
+              <span className={`text-sm leading-5 md:text-[13px] md:leading-[18px] ${e.primary ? 'text-oil/80' : 'text-muted'}`}>{e.text}</span>
             </Link>
           ))}
         </div>
@@ -93,17 +93,7 @@ export default function SiteHeader({ links }: { links: NavLink[] }) {
               До кабінету
             </Button>
           ) : (
-            <>
-              <MobileSignIn />
-              <div className="hidden items-center gap-3 md:flex">
-                <Button to="/login" variant="outline" className="h-11 px-5 text-[15px]">
-                  Вхід для дорослих
-                </Button>
-                <Button to="/register" variant="primary" className="h-11 px-5 text-[15px]">
-                  Я учень
-                </Button>
-              </div>
-            </>
+            <SignInMenu />
           )}
         </div>
       </div>

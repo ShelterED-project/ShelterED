@@ -17,6 +17,7 @@ import { requestSync } from '@/features/sync/syncOutbox'
 import { useConnection } from '@/features/sync/useConnection'
 import type { ClassOut } from '@/features/teacher/teacherApi'
 import { device, signOut } from '@/pages/settings/content'
+import ChangePasswordButton from '@/pages/settings/sections/ChangePasswordButton'
 import { Row, Section, smallButton, Status } from '@/pages/settings/sections/rows'
 import { db } from '@/shared/db/db'
 import { useOutboxCount } from '@/shared/db/useOutboxCount'
@@ -64,6 +65,7 @@ export function ProfileSection({ classes }: { classes: ClassOut[] }) {
           </div>
         </div>
         <p className="text-xs leading-[16.5px] text-dim">{t.profile.note}</p>
+        <ChangePasswordButton />
       </li>
     </Section>
   )

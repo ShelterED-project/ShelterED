@@ -46,9 +46,9 @@ export default function RegisterPage() {
 
   return (
     <AuthLayout bubble="Привіт! Я кріт Мамай із ліхтариком. Введи код класу — і вирушаймо маршрутом знань!">
-      <p className="text-xs font-bold tracking-[2px] text-accent uppercase">Для учнів</p>
+      <p className="text-xs font-bold tracking-[2px] text-accent uppercase">Вхід за кодом класу</p>
       <h1 className="mt-2 font-heading text-[26px] leading-[1.25] text-parchment lg:text-[32px]">
-        Увійти за кодом класу
+        Для учнів
       </h1>
       <p className="mt-2 text-[15px] leading-6 text-muted">
         Код класу дає вчитель. Уперше вводиш ім’я й вигадуєш PIN, наступного разу вводиш той самий.
