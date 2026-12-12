@@ -37,7 +37,7 @@ export default function LoginPage() {
         Для вчителів, батьків і школи
       </h1>
       <p className="mt-2 text-[15px] leading-6 text-muted">
-        Увійдіть, щоб завантажити пакет уроків і бути готовими до тривоги.
+        Після входу відкриється ваш кабінет: клас і уроки, безпека й прогрес дитини або дашборд школи.
       </p>
 
       <form onSubmit={onSubmit} noValidate className="mt-6 flex flex-col gap-5">
