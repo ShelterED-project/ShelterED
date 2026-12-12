@@ -51,7 +51,7 @@ function SignInMenu() {
       {open && (
         <div
           id="sign-in-menu"
-          className="absolute inset-x-0 top-full flex flex-col gap-2 border-b border-line-soft bg-oil px-4 pt-3 pb-4 md:inset-x-auto md:right-0 md:top-[calc(100%+8px)] md:w-64 md:rounded-[14px] md:border md:p-3"
+          className="absolute inset-x-0 top-full flex flex-col gap-2 border-b border-line-soft bg-oil px-4 pt-3 pb-4 md:inset-x-auto md:right-0 md:top-[calc(100%+8px)] md:w-80 md:rounded-[14px] md:border md:p-3"
         >
           <p className="text-sm text-muted md:text-[13px]">Хто ви? Оберіть свій вхід:</p>
           {entries.map((e) => (
