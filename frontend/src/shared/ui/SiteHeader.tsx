@@ -7,14 +7,14 @@ import Button from './Button'
 
 export type NavLink = { href: string; label: string }
 
-/** Два входи: учні — за кодом класу, дорослі — з поштою. На телефоні — з поясненням, кому який. */
+/** Два входи: учні — за кодом класу, дорослі — з поштою. У меню — з поясненням, кому який. */
 const entries = [
-  { to: '/register', title: 'Увійти як учень', text: 'За кодом класу від вчителя', primary: true },
-  { to: '/login', title: 'Увійти як вчитель, батьки чи школа', text: 'З електронною поштою й паролем', primary: false },
+  { to: '/register', title: 'Я учень', text: 'Вхід за кодом класу від вчителя', primary: true },
+  { to: '/login', title: 'Я вчитель, батьки чи школа', text: 'Вхід з електронною поштою', primary: false },
 ]
 
-/** Телефон: одна кнопка «Увійти», під нею дві картки входу. */
-function MobileSignIn() {
+/** Одна коротка кнопка «Увійти», під нею дві картки входу. */
+function SignInMenu() {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
@@ -35,11 +35,11 @@ function MobileSignIn() {
   }, [open])
 
   return (
-    <div ref={box} className="md:hidden">
+    <div ref={box} className="md:relative">
       <button
         type="button"
         aria-expanded={open}
-        aria-controls="mobile-sign-in"
+        aria-controls="sign-in-menu"
         onClick={() => setOpen((v) => !v)}
         className="flex h-11 items-center gap-2 rounded-[10px] bg-accent px-4 text-[15px] font-bold text-oil focus-visible:ring-2 focus-visible:ring-parchment focus-visible:outline-none"
       >
@@ -50,8 +50,8 @@ function MobileSignIn() {
       </button>
       {open && (
         <div
-          id="mobile-sign-in"
-          className="absolute inset-x-0 top-full flex flex-col gap-3 border-b border-line-soft bg-oil px-4 pt-3 pb-4"
+          id="sign-in-menu"
+          className="absolute inset-x-0 top-full flex flex-col gap-3 border-b border-line-soft bg-oil px-4 pt-3 pb-4 md:inset-x-auto md:right-0 md:top-[calc(100%+8px)] md:w-80 md:rounded-[16px] md:border md:p-4"
         >
           <p className="text-sm text-muted">Хто ви? Оберіть свій вхід:</p>
           {entries.map((e) => (
@@ -80,7 +80,7 @@ export default function SiteHeader({ links }: { links: NavLink[] }) {
     <header className="sticky top-0 z-10 border-b border-line-soft bg-oil/95 backdrop-blur-sm">
       <div className="relative mx-auto flex h-16 max-w-[1296px] items-center justify-between gap-3 px-4 md:h-20 md:px-8 xl:px-[72px]">
         <Brand size="header" />
-        <nav aria-label="Головна навігація" className="hidden items-center gap-8 xl:flex">
+        <nav aria-label="Головна навігація" className="hidden items-center gap-8 lg:flex">
           {links.map((l) => (
             <a key={l.href} href={l.href} className="text-[15px] text-muted hover:text-parchment">
               {l.label}
@@ -93,17 +93,7 @@ export default function SiteHeader({ links }: { links: NavLink[] }) {
               До кабінету
             </Button>
           ) : (
-            <>
-              <MobileSignIn />
-              <div className="hidden items-center gap-3 md:flex">
-                <Button to="/login" variant="outline" className="h-11 px-5 text-[15px]">
-                  Увійти як вчитель / батьки
-                </Button>
-                <Button to="/register" variant="primary" className="h-11 px-5 text-[15px]">
-                  Увійти як учень
-                </Button>
-              </div>
-            </>
+            <SignInMenu />
           )}
         </div>
       </div>
