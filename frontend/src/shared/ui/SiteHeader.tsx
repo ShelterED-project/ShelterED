@@ -9,8 +9,8 @@ export type NavLink = { href: string; label: string }
 
 /** Два входи: учні — за кодом класу, дорослі — з поштою. На телефоні — з поясненням, кому який. */
 const entries = [
-  { to: '/register', title: 'Я учень', text: 'Вхід за кодом класу від вчителя', primary: true },
-  { to: '/login', title: 'Вчитель, батьки, школа', text: 'Вхід з електронною поштою', primary: false },
+  { to: '/register', title: 'Увійти як учень', text: 'За кодом класу від вчителя', primary: true },
+  { to: '/login', title: 'Увійти як вчитель, батьки чи школа', text: 'З електронною поштою й паролем', primary: false },
 ]
 
 /** Телефон: одна кнопка «Увійти», під нею дві картки входу. */
@@ -80,7 +80,7 @@ export default function SiteHeader({ links }: { links: NavLink[] }) {
     <header className="sticky top-0 z-10 border-b border-line-soft bg-oil/95 backdrop-blur-sm">
       <div className="relative mx-auto flex h-16 max-w-[1296px] items-center justify-between gap-3 px-4 md:h-20 md:px-8 xl:px-[72px]">
         <Brand size="header" />
-        <nav aria-label="Головна навігація" className="hidden items-center gap-8 lg:flex">
+        <nav aria-label="Головна навігація" className="hidden items-center gap-8 xl:flex">
           {links.map((l) => (
             <a key={l.href} href={l.href} className="text-[15px] text-muted hover:text-parchment">
               {l.label}
@@ -97,10 +97,10 @@ export default function SiteHeader({ links }: { links: NavLink[] }) {
               <MobileSignIn />
               <div className="hidden items-center gap-3 md:flex">
                 <Button to="/login" variant="outline" className="h-11 px-5 text-[15px]">
-                  Вхід для дорослих
+                  Увійти як вчитель / батьки
                 </Button>
                 <Button to="/register" variant="primary" className="h-11 px-5 text-[15px]">
-                  Я учень
+                  Увійти як учень
                 </Button>
               </div>
             </>
