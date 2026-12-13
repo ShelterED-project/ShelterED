@@ -123,6 +123,8 @@ export const classMap = {
   },
   tests: {
     title: 'Тести',
+    subject: 'Предмет',
+    otherSubject: 'Інший предмет',
     empty: 'Тестів у класу ще немає.',
     passScore: (pct: number) => `Зараховано — від ${pct}%`,
     window: (hours: number) => `Вікно ${hours} год`,

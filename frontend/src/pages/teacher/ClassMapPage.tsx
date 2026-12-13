@@ -3,6 +3,7 @@ import TestAnalysisPanel from '@/features/test-analysis/TestAnalysisPanel'
 import { useClassResults } from '@/features/teacher/useClassResults'
 import type { ClassGaps, ClassProgress, ClassTest, ClassTests, TestResultStatus } from '@/features/teacher/teacherApi'
 import { classMap, testStatus } from './content'
+import { field } from './lessons/styles'
 import TeacherHeader from './sections/TeacherHeader'
 import TeacherSidebar from './sections/TeacherSidebar'
 import TeacherTabs from './sections/TeacherTabs'
@@ -80,8 +81,9 @@ function TestCard({ test, classId }: { test: ClassTest; classId: string | undefi
     >
       <summary className="cursor-pointer list-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none">
         <p className="text-[15px] leading-[22.5px] font-medium text-parchment">
-          {test.lesson_title}: {test.title}
+          {test.lesson_title}
         </p>
+        <p className="text-sm text-muted">{test.title}</p>
         <p className="text-xs text-dim">
           {test.window_hours ? t.window(test.window_hours) : t.noWindow} · {testStatus.passed} {test.counts.passed} ·{' '}
           {testStatus.not_passed} {test.counts.not_passed} · {testStatus.closing_soon} {test.counts.closing_soon} ·{' '}
@@ -127,21 +129,58 @@ function TestCard({ test, classId }: { test: ClassTest; classId: string | undefi
   )
 }
 
-function TestsSection({ tests, classId }: { tests: ClassTests | null; classId: string | undefined }) {
+/** Тести, згруповані за уроком у порядку першої появи. */
+/** Тести, згруповані за предметом уроку (предмет — з прогресу класу), за абеткою. */
+function bySubject(list: ClassTest[], progress: ClassProgress | null): { subject: string; tests: ClassTest[] }[] {
+  const subjectOf = new Map(progress?.lessons.map((l) => [l.lesson_id, l.subject_name]))
+  const groups = new Map<string, ClassTest[]>()
+  for (const test of list) {
+    const subject = subjectOf.get(test.lesson_id) ?? classMap.tests.otherSubject
+    groups.set(subject, [...(groups.get(subject) ?? []), test])
+  }
+  return [...groups].map(([subject, tests]) => ({ subject, tests })).sort((a, b) => a.subject.localeCompare(b.subject, 'uk'))
+}
+
+function TestsSection({
+  tests,
+  progress,
+  classId,
+}: {
+  tests: ClassTests | null
+  progress: ClassProgress | null
+  classId: string | undefined
+}) {
   const t = classMap.tests
-  const list = tests?.tests ?? []
+  const groups = bySubject(tests?.tests ?? [], progress)
+  const [picked, setPicked] = useState<string | null>(null)
+  // Обраний предмет; якщо його вже немає (інший клас) — перший.
+  const current = groups.find((g) => g.subject === picked) ?? groups[0]
   return (
     <section className={card}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className={heading}>{t.title}</h2>
         {tests && <p className="text-xs text-dim">{t.passScore(tests.pass_score)}</p>}
       </div>
-      {list.length === 0 ? (
+      {!current ? (
         <p className="text-sm text-muted">{t.empty}</p>
       ) : (
-        list.map((test) => (
-          <TestCard key={test.test_id} test={test} classId={classId} />
-        ))
+        <>
+          <select
+            aria-label={t.subject}
+            value={current.subject}
+            onChange={(e) => setPicked(e.target.value)}
+            className={`${field} w-full`}
+          >
+            {groups.map((group) => (
+              <option key={group.subject} value={group.subject}>
+                {group.subject}
+              </option>
+            ))}
+          </select>
+          {current.tests.map((test) => (
+            <TestCard key={test.test_id} test={test} classId={classId} />
+          ))}
+        </>
       )}
     </section>
   )
@@ -208,7 +247,7 @@ export default function ClassMapPage() {
           </div>
           <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:gap-6">
             <div className="flex flex-col gap-5 xl:min-w-0 xl:flex-1 xl:gap-6">
-              <TestsSection tests={tests} classId={teacherClass?.id} />
+              <TestsSection tests={tests} progress={progress} classId={teacherClass?.id} />
               <ProgressSection progress={progress} />
             </div>
             <div className="flex flex-col gap-5 xl:w-[420px] xl:shrink-0 xl:gap-6">
