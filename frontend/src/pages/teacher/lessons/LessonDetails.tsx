@@ -1,6 +1,7 @@
 import { useUpdateLessonMutation } from '@/features/teacher/lessonEditorApi'
 import type { LessonFields, LessonOut } from '@/features/teacher/lessonEditorApi'
 import { useSubjectsQuery } from '@/features/teacher/teacherApi'
+import Select from '@/shared/ui/Select'
 import { editor } from './content'
 import FieldStatus from './FieldStatus'
 import { card, field, textarea } from './styles'
@@ -53,18 +54,18 @@ export default function LessonDetails({ lesson, readOnly }: { lesson: LessonOut;
         <div className="grid gap-4 md:grid-cols-2">
           <label className="flex flex-col gap-1 text-sm text-muted">
             {t.subject}
-            <select value={subject.value} onChange={(e) => subject.set(e.target.value)} className={field}>
+            <Select value={subject.value} onChange={(e) => subject.set(e.target.value)} className={field}>
               {(subjects ?? []).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
               ))}
-            </select>
+            </Select>
             <FieldStatus status={subject.status} error={subject.error} />
           </label>
           <label className="flex flex-col gap-1 text-sm text-muted">
             {t.grade}
-            <select
+            <Select
               value={grade.value ?? ''}
               onChange={(e) => grade.set(e.target.value ? Number(e.target.value) : null)}
               className={field}
@@ -75,7 +76,7 @@ export default function LessonDetails({ lesson, readOnly }: { lesson: LessonOut;
                   {g}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
         <label id="field-shelter_part" className="flex flex-col gap-1 rounded-[12px] text-sm text-muted">

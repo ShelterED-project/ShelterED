@@ -5,6 +5,7 @@ import { getErrorMessage } from '@/features/auth/errors'
 import { childName } from '@/features/parent/useParentChildren'
 import { relationLabels } from '@/features/school/relations'
 import type { ParentRelation } from '@/features/school/schoolApi'
+import Select from '@/shared/ui/Select'
 import { linkChild as t } from '../content'
 
 type Props = {
@@ -84,7 +85,7 @@ export default function LinkChild({ onLinked, empty = false }: Props) {
             <label htmlFor="link-relation" className="sr-only">
               {t.relation}
             </label>
-            <select
+            <Select
               id="link-relation"
               value={relation}
               onChange={(e) => setRelation(e.target.value as ParentRelation | '')}
@@ -97,7 +98,7 @@ export default function LinkChild({ onLinked, empty = false }: Props) {
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <button
             type="submit"

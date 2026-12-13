@@ -2,6 +2,7 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react
 import { useId, useState } from 'react'
 import iconEye from '@/assets/auth/icon-eye.svg'
 import iconLock from '@/assets/auth/icon-lock.svg'
+import { SelectChevron } from './Select'
 
 type ShellProps = {
   label: string
@@ -103,13 +104,13 @@ export function SelectField({
   ...select
 }: CommonProps & SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <FieldShell label={label} icon={icon} hint={hint} error={error}>
+    <FieldShell label={label} icon={icon} hint={hint} error={error} trailing={<SelectChevron disabled={select.disabled} />}>
       {({ id, describedBy, invalid }) => (
         <select
           id={id}
           aria-describedby={describedBy}
           aria-invalid={invalid || undefined}
-          className={`${controlClass} pr-4 ${invalid ? 'border-danger' : 'border-line'}`}
+          className={`${controlClass} appearance-none pr-11 ${invalid ? 'border-danger' : 'border-line'}`}
           {...select}
         >
           {children}

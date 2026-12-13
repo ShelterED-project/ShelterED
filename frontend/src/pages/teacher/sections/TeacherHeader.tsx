@@ -1,7 +1,7 @@
-import iconChevron from '@/assets/parent/chevron-down.svg'
 import { useCurrentUser } from '@/features/auth/useCurrentUser'
 import MessagesBell from '@/features/messages/MessagesBell'
 import Brand from '@/shared/ui/Brand'
+import Select from '@/shared/ui/Select'
 import { useTeacherRollCall } from '@/features/teacher/useTeacherRollCall'
 import { greeting, greetingSubtitle, teacherRole } from '../content'
 import ManualAlarm from './ManualAlarm'
@@ -21,26 +21,18 @@ export default function TeacherHeader() {
         <p className="truncate text-sm text-dim">{greetingSubtitle(teacherClass?.name)}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2 md:gap-3">
-        <div className="relative hidden md:block">
-          <select
-            aria-label="Клас"
-            value={teacherClass?.id ?? ''}
-            onChange={() => {}}
-            className="h-11 appearance-none rounded-[10px] border border-line bg-surface pr-9 pl-4 text-sm font-semibold text-parchment focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
-          >
-            {/* Поки показуємо перший клас вчителя; вибір між кількома класами — окремий крок. */}
-            <option value={teacherClass?.id ?? ''}>
-              {teacherClass?.name ?? (isLoading ? greeting.loadingClass : greeting.noClass)}
-            </option>
-          </select>
-          <img
-            src={iconChevron}
-            alt=""
-            width={16}
-            height={16}
-            className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rotate-90"
-          />
-        </div>
+        <Select
+          wrapperClassName="hidden md:block"
+          aria-label="Клас"
+          value={teacherClass?.id ?? ''}
+          onChange={() => {}}
+          className="h-11 rounded-[10px] border border-line bg-surface pl-4 text-sm font-semibold text-parchment focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+        >
+          {/* Поки показуємо перший клас вчителя; вибір між кількома класами — окремий крок. */}
+          <option value={teacherClass?.id ?? ''}>
+            {teacherClass?.name ?? (isLoading ? greeting.loadingClass : greeting.noClass)}
+          </option>
+        </Select>
         <ManualAlarm />
         <MessagesBell to="/teacher/messages" />
         {/* Планшет: меню вузьке й без імені, тож хто увійшов — тут. На десктопі ім'я є в меню. */}

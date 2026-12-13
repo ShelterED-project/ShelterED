@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import TestAnalysisPanel from '@/features/test-analysis/TestAnalysisPanel'
 import { useClassResults } from '@/features/teacher/useClassResults'
 import type { ClassGaps, ClassProgress, ClassTest, ClassTests, TestResultStatus } from '@/features/teacher/teacherApi'
+import Select from '@/shared/ui/Select'
 import { classMap, testStatus } from './content'
-import { field } from './lessons/styles'
 import TeacherHeader from './sections/TeacherHeader'
 import TeacherSidebar from './sections/TeacherSidebar'
 import TeacherTabs from './sections/TeacherTabs'
@@ -30,35 +31,74 @@ function Bar({ pct, accent }: { pct: number; accent?: boolean }) {
   )
 }
 
+/** Вибір предмета в блоках мапи класу. */
+function SubjectSelect({
+  label,
+  value,
+  onChange,
+  children,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  children: ReactNode
+}) {
+  return (
+    <Select
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="h-11 rounded-[10px] border border-line bg-surface pl-4 text-[15px] font-semibold text-parchment focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+    >
+      {children}
+    </Select>
+  )
+}
+
 function ProgressSection({ progress }: { progress: ClassProgress | null }) {
   const t = classMap.progress
-  const lessons = progress?.lessons ?? []
+  const all = progress?.lessons ?? []
+  const subjects = [...new Set(all.map((l) => l.subject_name))].sort((a, b) => a.localeCompare(b, 'uk'))
+  // '' — усі предмети; предмет, якого вже немає (інший клас), теж означає «усі».
+  const [picked, setPicked] = useState('')
+  const subject = subjects.includes(picked) ? picked : ''
+  const lessons = subject ? all.filter((l) => l.subject_name === subject) : all
   return (
     <section className={card}>
       <h2 className={heading}>{t.title}</h2>
-      {lessons.length === 0 ? (
+      {all.length === 0 ? (
         <p className="text-sm text-muted">{t.empty}</p>
       ) : (
-        <ul className="flex flex-col">
-          {lessons.map((lesson, i) => (
-            <li key={lesson.lesson_id} className={`flex flex-col gap-2 py-3 ${i > 0 ? 'border-t border-line-soft' : ''}`}>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <p className="text-[15px] leading-[22.5px] font-medium text-parchment">{lesson.title}</p>
-                <p className="text-xs text-dim">
-                  {lesson.subject_name} · {new Date(lesson.first_date).toLocaleDateString('uk-UA')}
+        <>
+          <SubjectSelect label={t.subject} value={subject} onChange={setPicked}>
+            <option value="">{t.allSubjects}</option>
+            {subjects.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </SubjectSelect>
+          <ul className="flex flex-col">
+            {lessons.map((lesson, i) => (
+              <li key={lesson.lesson_id} className={`flex flex-col gap-2 py-3 ${i > 0 ? 'border-t border-line-soft' : ''}`}>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <p className="text-[15px] leading-[22.5px] font-medium text-parchment">{lesson.title}</p>
+                  <p className="text-xs text-dim">
+                    {lesson.subject_name} · {new Date(lesson.first_date).toLocaleDateString('uk-UA')}
+                  </p>
+                </div>
+                <Bar pct={lesson.avg_progress_pct} />
+                <p className="text-sm text-muted">
+                  {t.completed(lesson.students_completed, lesson.students_total)} · {t.avgProgress(lesson.avg_progress_pct)}
                 </p>
-              </div>
-              <Bar pct={lesson.avg_progress_pct} />
-              <p className="text-sm text-muted">
-                {t.completed(lesson.students_completed, lesson.students_total)} · {t.avgProgress(lesson.avg_progress_pct)}
-              </p>
-              <p className="text-sm text-muted">
-                {lesson.tests_scored > 0 ? t.tests(lesson.tests_passed, lesson.tests_scored) : t.noTests}
-                {lesson.avg_score !== null && ` · ${t.avgScore(lesson.avg_score)}`}
-              </p>
-            </li>
-          ))}
-        </ul>
+                <p className="text-sm text-muted">
+                  {lesson.tests_scored > 0 ? t.tests(lesson.tests_passed, lesson.tests_scored) : t.noTests}
+                  {lesson.avg_score !== null && ` · ${t.avgScore(lesson.avg_score)}`}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   )
@@ -165,18 +205,13 @@ function TestsSection({
         <p className="text-sm text-muted">{t.empty}</p>
       ) : (
         <>
-          <select
-            aria-label={t.subject}
-            value={current.subject}
-            onChange={(e) => setPicked(e.target.value)}
-            className={`${field} w-full`}
-          >
+          <SubjectSelect label={t.subject} value={current.subject} onChange={setPicked}>
             {groups.map((group) => (
               <option key={group.subject} value={group.subject}>
                 {group.subject}
               </option>
             ))}
-          </select>
+          </SubjectSelect>
           {current.tests.map((test) => (
             <TestCard key={test.test_id} test={test} classId={classId} />
           ))}

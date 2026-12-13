@@ -114,6 +114,8 @@ export const classMap = {
   offline: 'Немає звʼязку, показано останні отримані дані.',
   progress: {
     title: 'Прогрес за уроками',
+    subject: 'Предмет',
+    allSubjects: 'Усі предмети',
     empty: 'Уроків у розкладі до сьогодні ще немає.',
     completed: (done: number, total: number) => `Завершили ${done} з ${total}`,
     avgProgress: (pct: number) => `Середній прогрес ${pct}%`,

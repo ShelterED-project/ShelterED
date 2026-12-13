@@ -25,6 +25,7 @@ import type { ImportItem } from './useModuleImport'
 import { useAutosave } from './useAutosave'
 import { useSortable } from './useSortable'
 import { useConfirm } from '@/shared/ui/useConfirm'
+import Select from '@/shared/ui/Select'
 
 const MINUTES = Array.from({ length: 10 }, (_, i) => i + 1)
 
@@ -271,19 +272,21 @@ function ModuleItem({
           onBlur={title.flush}
           className={inlineField}
         />
-        <select
+        <Select
           aria-label={t.minutes}
           value={minutes.value}
           disabled={readOnly}
           onChange={(e) => minutes.set(Number(e.target.value))}
-          className={`${field} h-10 w-[84px] px-2 text-sm`}
+          compact
+          wrapperClassName="w-[84px]"
+          className={`${field} h-10 px-2 text-sm`}
         >
           {MINUTES.map((n) => (
             <option key={n} value={n}>
               {t.minutesLabel(n)}
             </option>
           ))}
-        </select>
+        </Select>
         {!readOnly && (
           <button type="button" aria-label={t.deleteModule} title={t.deleteModule} disabled={deleting} onClick={() => void del()} className={iconButton}>
             {deleting ? <Spinner /> : '✕'}
