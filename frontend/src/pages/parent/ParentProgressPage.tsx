@@ -4,6 +4,8 @@ import { childName, useParentChildren } from '@/features/parent/useParentChildre
 import TestFeedbackCard from '@/features/test-analysis/TestFeedbackCard'
 import type { KnowledgeMap, StudentProgress, StudentTestStatus } from '@/features/student/studentApi'
 import { dateTimeLabel, shortDateLabel } from '@/shared/lib/date'
+import SubjectFilter from '@/shared/ui/SubjectFilter'
+import { useSubjectFilter } from '@/shared/ui/useSubjectFilter'
 import { loading, offline, progressPage as t, testStatus } from './content'
 import LinkChild from './sections/LinkChild'
 import MobileGreeting from './sections/MobileGreeting'
@@ -33,8 +35,7 @@ function Bar({ pct, accent }: { pct: number; accent?: boolean }) {
   )
 }
 
-function LessonsCard({ progress }: { progress: StudentProgress | null }) {
-  const lessons = progress?.lessons ?? []
+function LessonsCard({ lessons }: { lessons: StudentProgress['lessons'] }) {
   return (
     <section className={card}>
       <h2 className={heading}>{t.lessons.title}</h2>
@@ -63,13 +64,12 @@ function LessonsCard({ progress }: { progress: StudentProgress | null }) {
   )
 }
 
-function TestsCard({ progress }: { progress: StudentProgress | null }) {
-  const tests = progress?.tests ?? []
+function TestsCard({ tests, emptyText }: { tests: StudentProgress['tests']; emptyText: string }) {
   return (
     <section className={card}>
       <h2 className={heading}>{t.tests.title}</h2>
       {tests.length === 0 ? (
-        <p className="text-sm text-muted">{t.tests.empty}</p>
+        <p className="text-sm text-muted">{emptyText}</p>
       ) : (
         <ul className="flex flex-col divide-y divide-line-soft">
           {tests.map((test) => (
@@ -95,13 +95,12 @@ function TestsCard({ progress }: { progress: StudentProgress | null }) {
   )
 }
 
-function MapCard({ knowledgeMap }: { knowledgeMap: KnowledgeMap | null }) {
-  const subjects = knowledgeMap?.subjects ?? []
+function MapCard({ subjects, emptyText }: { subjects: KnowledgeMap['subjects']; emptyText: string }) {
   return (
     <section className={card}>
       <h2 className={heading}>{t.map.title}</h2>
       {subjects.length === 0 ? (
-        <p className="text-sm text-muted">{t.map.empty}</p>
+        <p className="text-sm text-muted">{emptyText}</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {subjects.map((subject) => (
@@ -162,6 +161,16 @@ export default function ParentProgressPage() {
   const childId = selected?.child_id ?? null
   const dashboard = useChildDashboard(childId)
   const { wellbeing, isOffline: wellbeingOffline } = useChildWellbeing(childId)
+  const lessons = dashboard.progress?.lessons ?? []
+  const mapSubjects = dashboard.knowledgeMap?.subjects ?? []
+  const { subjects, subject, setSubject } = useSubjectFilter([
+    ...lessons.map((l) => l.subject_name),
+    ...mapSubjects.map((s) => s.name),
+  ])
+  const subjectOf = new Map(lessons.map((l) => [l.lesson_id, l.subject_name]))
+  const shownLessons = subject ? lessons.filter((l) => l.subject_name === subject) : lessons
+  const shownTests = (dashboard.progress?.tests ?? []).filter((test) => !subject || subjectOf.get(test.lesson_id) === subject)
+  const shownMap = subject ? mapSubjects.filter((s) => s.name === subject) : mapSubjects
 
   return (
     <div className="flex min-h-screen">
@@ -186,13 +195,22 @@ export default function ParentProgressPage() {
           {!isLoading && children.length === 0 && <LinkChild empty onLinked={select} />}
 
           {selected && (
+            <SubjectFilter
+              subjects={subjects}
+              value={subject}
+              onChange={setSubject}
+              label={t.filter.subject}
+              allLabel={t.filter.allSubjects}
+            />
+          )}
+          {selected && (
             <div className="flex flex-col gap-5 md:gap-6 xl:flex-row xl:items-start">
               <div className="flex flex-col gap-5 md:gap-6 xl:min-w-0 xl:flex-1">
-                <LessonsCard progress={dashboard.progress} />
-                <TestsCard progress={dashboard.progress} />
+                <LessonsCard lessons={shownLessons} />
+                <TestsCard tests={shownTests} emptyText={subject ? t.tests.emptySubject : t.tests.empty} />
               </div>
               <div className="flex flex-col gap-5 md:gap-6 xl:w-[400px] xl:shrink-0">
-                <MapCard knowledgeMap={dashboard.knowledgeMap} />
+                <MapCard subjects={shownMap} emptyText={subject ? t.map.emptySubject : t.map.empty} />
                 <TestFeedbackCard studentId={childId} audience="parent" />
                 <WellbeingCard wellbeing={wellbeing} isOffline={wellbeingOffline} />
               </div>

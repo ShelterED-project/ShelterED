@@ -32,7 +32,10 @@ export default function SettingsPage() {
               <SyncSection />
               <DeviceSection />
               <MoleNote />
-              <SignOut />
+              {/* Вихід лише без сайдбару: від md у сайдбарі вже є «Вийти». */}
+              <div className="md:hidden">
+                <SignOut />
+              </div>
             </div>
           </div>
         </main>
