@@ -1,9 +1,11 @@
 # app/actions/check.py
 import asyncio
+import random
 from functools import partial
 from typing import Any, Dict
 
-from app.llm import complete_json
+from app.checkers import check_closed
+from app.llm import LLMError, complete, complete_json
 from app.ocr import call_rukopys_ocr
 from app.schemas import CheckResult, ChatRequest, ChatResponse, IntentEnum
 
@@ -63,7 +65,14 @@ async def run(req: ChatRequest) -> ChatResponse:
             check_result=CheckResult(correct=False, score=0.0, error_type="no_answer", method="llm")
         )
 
-    # 2. Формуємо системний та користувацький промпт без використання еталону (answer)
+    # 2. Закриту відповідь (число, дріб, варіант) перевіряє код: LLM на коротке «12» інколи
+    #    вигадує помилку, хоча відповідь правильна.
+    if not req.image_base64:
+        verdict = check_closed(req.task, student_answer)
+        if verdict is not None:
+            return await asyncio.to_thread(_code_verdict, req, student_answer, verdict)
+
+    # 3. Формуємо системний та користувацький промпт; еталон даємо моделі, але не учню
     system_prompt = RUBRIC.format(
         grade=req.grade or "не вказано", 
         subject=req.subject or "Загальний предмет", 
@@ -71,14 +80,16 @@ async def run(req: ChatRequest) -> ChatResponse:
     )
 
     question = str((req.task or {}).get("question") or "").strip()
+    expected = _expected(req.task)
     user_prompt = (
         (f"Умова завдання:\n{question}\n\n" if question else "")
+        + (f"Правильна відповідь (лише для перевірки, учню її не називай): {expected}\n\n" if expected else "")
         + f"Розпізнаний рукописний текст із зошита учня:\n"
         f"\"\"\"\n{student_answer}\n\"\"\"\n\n"
         f"Проаналізуй цей текст та оціни правильність виконуваних завдань."
     )
 
-    # 3. Модель — MODEL_EXPLAIN (у .env можна вказати MamayLM-Gemma-3-27B-IT-v2.0).
+    # 4. Модель — MODEL_EXPLAIN (у .env можна вказати MamayLM-Gemma-3-27B-IT-v2.0).
     #    complete_json: таймаут, один повтор, LLMError → 503, MOCK_LLM.
     data = await asyncio.to_thread(partial(
         complete_json,
@@ -105,5 +116,48 @@ async def run(req: ChatRequest) -> ChatResponse:
             score=score,
             error_type=data.get("error_type"),
             method="llm",
+        ),
+    )
+
+PRAISE = [
+    "Правильно! 🎉 Молодець, так тримати!",
+    "Усе вірно! 👏 Чудова робота.",
+    "Так, це правильна відповідь! 💪",
+]
+
+WRONG_FEEDBACK = """Ти — Mamay, доброзичливий український вчитель для учня {grade} класу.
+Відповідь учня на задачу НЕПРАВИЛЬНА — це вже перевірено, не сумнівайся в цьому.
+Правильна відповідь: {expected}. НЕ називай її і не розв'язуй задачу повністю.
+У 1–2 реченнях м'яко підкажи, де учень міг помилитися, і заохоть спробувати ще раз."""
+
+
+def _code_verdict(req: ChatRequest, student_answer: str, correct: bool) -> ChatResponse:
+    if correct:
+        reply = random.choice(PRAISE)
+    else:
+        question = str((req.task or {}).get("question") or "").strip()
+        try:
+            reply = complete(
+                WRONG_FEEDBACK.format(grade=req.grade or "", expected=_expected(req.task)),
+                f"Задача: {question}\nВідповідь учня: {student_answer}",
+                kind="fast",
+                temperature=0.3,
+                max_tokens=200,
+                mock="[MOCK] Є помилка, перевір обчислення.",
+            )
+        except LLMError:
+            # Вердикт уже є, тож без LLM не падаємо з 503
+            reply = "Поки що неправильно 🙂 Перевір обчислення ще раз або попроси підказку."
+    return ChatResponse(
+        reply=reply,
+        intent=IntentEnum.check,
+        topic_id=req.topic_id,
+        task=req.task,
+        hints_used=req.hints_used,
+        check_result=CheckResult(
+            correct=correct,
+            score=1.0 if correct else 0.0,
+            error_type=None if correct else "wrong_answer",
+            method="code",
         ),
     )

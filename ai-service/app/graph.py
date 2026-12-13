@@ -30,8 +30,24 @@ async def router_node(state: AgentState) -> dict:
     chip = "practice"
   if chip == "answer":
     return {"current_action": "answer_prompt"}
+  if chip == "new_task":
+    return {"current_action": "practice", "current_task": None, "hints_used": 0}
   if chip in ROUTES:
     return {"current_action": chip}
+
+  # Вільний текст: явні випадки без роутера (див. chips.free_text_action)
+  rule = chips.free_text_action(state.user_input, bool(state.current_task))
+  if rule == "check":
+    return {"current_action": "check"}
+  if rule == "hint":
+    return {"current_action": "practice"}
+  if rule == "solution":
+    return {"current_action": "practice", "hints_used": 3}
+  if rule == "new_task":
+    # Нова задача замість відкритої, а не підказка до старої
+    return {"current_action": "practice", "current_task": None, "hints_used": 0}
+  if rule == "explain":
+    return {"current_action": "explain"}
 
   try:
     intent = await route_intent(message=state.user_input, history=state.history)

@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+import app.actions.check as check  # noqa: E402
 import app.actions.explain as explain  # noqa: E402
 import app.actions.practice as practice  # noqa: E402
 import app.graph as graph  # noqa: E402
@@ -64,7 +65,7 @@ def llm_calls(monkeypatch):
 
     monkeypatch.setattr(settings, "MOCK_LLM", False)
     # complete імпортовано в модулі дій напряму, тож підміняємо й там
-    for module in (llm, practice, explain):
+    for module in (llm, practice, explain, check):
         monkeypatch.setattr(module, "complete", fake_complete)
     # ML-роутер (torch) у тестах не потрібен: якщо його викличуть — тест упаде
     async def no_router(**kwargs):
@@ -152,8 +153,9 @@ def test_deeper_chip_continues_conversation(client, llm_calls):
 @pytest.mark.parametrize(
     "text, action",
     [
-        ("✍️ До практики", "practice"),
-        ("до практики", "practice"),
+        ("✍️ До практики", "new_task"),
+        ("до практики", "new_task"),
+        ("🔄 Пройти ще раз", "new_task"),
         ("📖 Показати розв’язок", "solution"),
         ("✅ Відповісти", "answer"),
         ("⛏️ Копати глибше", "explain"),
@@ -163,3 +165,106 @@ def test_deeper_chip_continues_conversation(client, llm_calls):
 )
 def test_chip_action(text, action):
     assert chips.chip_action(text) == action
+
+
+# Відкрита стара задача (м'яч і похідна), а учень у вільному чаті питає про інше: раніше
+# ML-роутер віддавав це в practice, і учень отримував «Розв'язок:» до старої задачі.
+BALL = {
+    "task_id": "g-ball01",
+    "question": "Який знак має похідна швидкості м'яча, коли він летить вгору і вниз?",
+    "answer_type": "text",
+    "answer": "вгору: від'ємна, вниз: додатна",
+    "difficulty": 2,
+    "hints": ["h1", "h2", "h3"],
+    "common_mistakes": [],
+}
+
+
+def test_new_question_with_open_task_is_explained_not_solved(client, llm_calls):
+    out = chat(client, message="Як знайти периметр?", task=BALL, hints_used=3)
+    assert out["intent"] == "explain"
+    assert not out["reply"].startswith("Розв'язок")
+    assert "периметр" in llm_calls[-1]["user"]
+
+
+def test_request_for_new_task_replaces_open_task(client, llm_calls):
+    out = chat(client, message="Дай задачу на периметр прямокутника", task=BALL, hints_used=2)
+    assert out["intent"] == "practice"
+    assert out["task"]["task_id"] != BALL["task_id"]  # нова задача, а не підказка до старої
+    assert out["hints_used"] == 0
+    assert "периметр" in llm_calls[-1]["user"]
+
+
+def test_hint_request_in_words_gives_hint(client, llm_calls):
+    out = chat(client, message="Можна підказку?", task=BALL, hints_used=0)
+    assert out["reply"] == "Підказка 1: h1"
+
+
+@pytest.mark.parametrize(
+    "text, has_task, action",
+    [
+        ("Як знайти периметр?", True, "explain"),
+        ("Що таке фотосинтез", False, "explain"),
+        ("Дай задачу на дроби", True, "new_task"),
+        ("Хочу ще одну задачу", False, "new_task"),
+        ("Не розумію цю задачу, поясни ще раз", True, None),
+        ("Можна підказку?", True, "hint"),
+        ("Покажи розв'язок", True, "solution"),
+        ("Чи правильно 20?", True, None),  # число в питанні — вирішує роутер
+        ("42", True, "check"),
+        ("12 см", True, "check"),
+        ("Відповідь: 3/4", True, "check"),
+        ("42", False, None),
+        ("✍️ До практики", True, None),  # кнопки розбирає chip_action
+    ],
+)
+def test_free_text_action(text, has_task, action):
+    assert chips.free_text_action(text, has_task) == action
+
+
+def test_practice_chip_with_old_solved_task_gives_new_task(client, llm_calls):
+    """Скрін: стара задача про м'яч (розв'язок уже показано), пояснили периметр, учень тисне
+    «До практики» — раніше приходив «Розв'язок:» до задачі про м'яч."""
+    history = [
+        {"role": "user", "text": "Як знайти периметр?"},
+        {"role": "assistant", "text": "Щоб знайти периметр, додай довжини всіх сторін фігури."},
+    ]
+    out = chat(client, message=chips.TO_PRACTICE, history=history, task=BALL, hints_used=3)
+    assert out["intent"] == "practice"
+    assert not out["reply"].startswith("Розв'язок")
+    assert out["task"]["task_id"] != BALL["task_id"]
+    assert out["hints_used"] == 0
+    assert "периметр" in llm_calls[-1]["user"]
+
+
+def test_hint_chip_still_works_for_open_task(client, llm_calls):
+    out = chat(client, message=chips.HINT, task=BALL, hints_used=1)
+    assert out["reply"] == "Підказка 2: h2"
+
+
+# Скрін: периметр трикутника 3, 4, 5 → учень пише «12», а LLM відповідала «не врахував гіпотенузу»
+TRIANGLE = {
+    "task_id": "g-tri345",
+    "question": "Знайдіть периметр прямокутного трикутника з катетами 3 см і 4 см та гіпотенузою 5 см.",
+    "answer_type": "number",
+    "answer": "12",
+    "difficulty": 1,
+    "hints": ["h1", "h2", "h3"],
+    "common_mistakes": [],
+}
+
+
+def test_correct_number_answer_is_accepted_without_llm(client, llm_calls):
+    out = chat(client, message="12", task=TRIANGLE, hints_used=0)
+    assert out["intent"] == "check"
+    assert out["check_result"]["correct"] is True
+    assert out["check_result"]["method"] == "code"
+    assert llm_calls == []  # вердикт поставив код, модель не могла «передумати»
+
+
+def test_wrong_number_answer_gets_llm_feedback_with_fixed_verdict(client, llm_calls):
+    out = chat(client, message="7", task=TRIANGLE, hints_used=0)
+    assert out["check_result"]["correct"] is False
+    assert out["check_result"]["method"] == "code"
+    call = llm_calls[-1]
+    assert "НЕПРАВИЛЬНА" in call["system"] and "Відповідь учня: 7" in call["user"]
