@@ -107,6 +107,7 @@ export const gaps = {
 }
 
 export const classMap = {
+  filter: { subject: 'Предмет', allSubjects: 'Усі предмети', emptySubject: 'З цього предмета даних ще немає.' },
   title: 'Мапа класу',
   updated: (time: string) => `Оновлено о ${time}`,
   notComputed: 'Сервер ще не порахував результати класу.',
@@ -114,8 +115,6 @@ export const classMap = {
   offline: 'Немає звʼязку, показано останні отримані дані.',
   progress: {
     title: 'Прогрес за уроками',
-    subject: 'Предмет',
-    allSubjects: 'Усі предмети',
     empty: 'Уроків у розкладі до сьогодні ще немає.',
     completed: (done: number, total: number) => `Завершили ${done} з ${total}`,
     avgProgress: (pct: number) => `Середній прогрес ${pct}%`,
@@ -125,8 +124,6 @@ export const classMap = {
   },
   tests: {
     title: 'Тести',
-    subject: 'Предмет',
-    otherSubject: 'Інший предмет',
     empty: 'Тестів у класу ще немає.',
     passScore: (pct: number) => `Зараховано — від ${pct}%`,
     window: (hours: number) => `Вікно ${hours} год`,
