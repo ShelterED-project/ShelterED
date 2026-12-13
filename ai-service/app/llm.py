@@ -182,6 +182,7 @@ def complete_json(
     user: str,
     *,
     kind: str = "fast",
+    history: Optional[List[Dict[str, str]]] = None,
     temperature: float = 0.0,
     max_tokens: int = 600,
     mock: Optional[Dict[str, Any]] = None,
@@ -196,10 +197,23 @@ def complete_json(
         return data
 
     sys = system + "\nВідповідай лише одним JSON-об'єктом, без пояснень і без markdown."
+    # Інструкцію повторюємо й наприкінці повідомлення: MamayLM/Gemma після довгої розмови
+    # або «розмовного» запиту часто відповідає звичайним текстом, ігноруючи system.
+    tail = "\n\nФормат відповіді: лише JSON-об'єкт, відповідь починається з «{»."
+    strict = (
+        "\n\nУВАГА: поверни ТІЛЬКИ JSON-об'єкт: "
+        "перший символ «{», останній «}», жодного тексту до чи після."
+    )
     last: Optional[Exception] = None
-    for _ in range(2):  # одна спроба + один повтор
+    for attempt in range(2):  # одна спроба + один суворіший повтор
         raw = complete(
-            sys, user, kind=kind, temperature=temperature, max_tokens=max_tokens, timeout=timeout
+            sys,
+            user + (tail if attempt == 0 else strict),
+            kind=kind,
+            history=history,
+            temperature=temperature if attempt == 0 else 0.0,
+            max_tokens=max_tokens,
+            timeout=timeout,
         )
         try:
             data = _extract_json(raw)
@@ -208,4 +222,6 @@ def complete_json(
             return data
         except (ValueError, KeyError, TypeError) as e:
             last = e
+            # Початок відповіді — щоб у логах було видно, що саме повернула модель
+            logger.warning("LLM JSON attempt %d failed (%s), raw start: %r", attempt + 1, e, raw[:200])
     raise LLMError(f"invalid JSON from model: {last}")

@@ -63,3 +63,35 @@ def test_misconceptions_as_list_are_merged():
     data = {"misconceptions": [{"m1": {"title": "a"}}, {"id": "m2", "title": "b"}]}
     ms = _collect_misconceptions(data, ["m1", "m2"])
     assert ms["m1"]["title"] == "a" and ms["m2"]["title"] == "b"
+
+
+def test_complete_json_retries_when_model_answers_with_plain_text(monkeypatch):
+    """MamayLM інколи відповідає текстом без жодної `{` → другий, суворіший запит."""
+    from app import llm
+    from app.config import settings
+
+    calls = []
+    answers = iter(["Звісно! Ось цікава задача про човен…", '{"question": "Q", "answer": "1"}'])
+
+    def fake_complete(system, user, **kwargs):
+        calls.append({"user": user, "temperature": kwargs.get("temperature")})
+        return next(answers)
+
+    monkeypatch.setattr(settings, "MOCK_LLM", False)
+    monkeypatch.setattr(llm, "complete", fake_complete)
+
+    assert llm.complete_json("sys", "Створи задачу.", temperature=0.5) == {"question": "Q", "answer": "1"}
+    assert len(calls) == 2
+    # вимога JSON стоїть і в кінці самого повідомлення, а повтор — суворіший і без випадковості
+    assert "лише JSON" in calls[0]["user"] and calls[0]["temperature"] == 0.5
+    assert "ТІЛЬКИ JSON" in calls[1]["user"] and calls[1]["temperature"] == 0.0
+
+
+def test_complete_json_gives_up_after_two_plain_text_answers(monkeypatch):
+    from app import llm
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "MOCK_LLM", False)
+    monkeypatch.setattr(llm, "complete", lambda system, user, **kw: "просто текст")
+    with pytest.raises(llm.LLMError, match="no JSON object"):
+        llm.complete_json("sys", "u")

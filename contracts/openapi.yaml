@@ -183,7 +183,7 @@ paths:
                 practice_new_task:
                   summary: action=practice без task → нове завдання
                   value:
-                    reply: 'Завдання: Знайди 20% від числа 150.'
+                    reply: "Тримай задачу на тему «Відсотки» 👇 Розв'яжи й напиши відповідь нижче."
                     intent: practice
                     topic_id: math_6_proportions_03
                     task: *task_percent

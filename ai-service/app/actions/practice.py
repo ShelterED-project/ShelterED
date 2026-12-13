@@ -2,6 +2,7 @@ import asyncio
 import uuid
 from typing import Any, Dict, Optional
 
+from app.chips import is_chip
 from app.llm import complete, complete_json
 from app.schemas import ChatRequest, ChatResponse, IntentEnum
 
@@ -20,6 +21,28 @@ GEN_SYSTEM = """Ти створюєш навчальні завдання для
  "hints": ["навідне запитання", "підказка", "розбір кроку"],
  "common_mistakes": [{{"wrong": "...", "error_type": "...", "feedback": "..."}}]}}
 Правила: питання українською, відповідь однозначна. Підказки не називають відповіді."""
+
+# Тема не задана (вільний чат без уроку): задача — про те, що щойно обговорювали.
+FROM_CONVERSATION = """
+Предмет і тему визнач з попередньої розмови з учнем (її наведено в повідомленні): завдання має
+бути саме про те, що щойно пояснювали, а не на іншу тему чи з іншого предмета."""
+
+
+def _conversation_text(history, limit: int = 6, max_chars: int = 500) -> str:
+    """Останні репліки розмови одним текстом. Не передаємо їх як окремі повідомлення чату:
+    після довгих текстових відповідей Мамая модель продовжує писати текстом замість JSON."""
+    lines = []
+    for m in (history or [])[-limit:]:
+        if hasattr(m, "model_dump"):
+            m = m.model_dump()
+        text = str(m.get("text") or m.get("content") or "").strip()
+        if not text or is_chip(text):
+            continue
+        who = "Учень" if m.get("role") == "user" else "Мамай"
+        if len(text) > max_chars:
+            text = text[:max_chars] + "…"
+        lines.append(f"{who}: {text}")
+    return "\n".join(lines)
 
 
 def _difficulty(req: ChatRequest) -> int:
@@ -50,18 +73,27 @@ def _finalize(data: Dict[str, Any]) -> None:
 
 def _new_task(req: ChatRequest) -> ChatResponse:
     difficulty = _difficulty(req)
+    topic = (req.topic or "").strip()
+    # topic порожній у вільному чаті: тоді тему беремо з історії розмови
+    from_history = not topic and bool(req.history)
     system = GEN_SYSTEM.format(
         grade=req.grade,
-        subject=req.subject or "загальний",
-        # topic може бути порожнім, якщо practice вибрав ML-роутер, а не backend
-        topic=req.topic or "на вибір, за шкільною програмою цього класу",
+        subject=req.subject or ("з розмови" if from_history else "загальний"),
+        topic=topic or ("з розмови" if from_history else "на вибір, за шкільною програмою цього класу"),
         difficulty=difficulty,
     )
-    user = (req.message or "").strip() or "Створи одне завдання."
-    
+    if from_history:
+        system += FROM_CONVERSATION
+    message = (req.message or "").strip()
+    if not message or is_chip(message):
+        # Текст кнопки («✍️ До практики») не є побажанням до задачі
+        message = "Створи одне завдання на тему цієї розмови." if from_history else "Створи одне завдання."
+    if from_history:
+        message = f"Розмова з учнем:\n{_conversation_text(req.history)}\n\n{message}"
+
     data = complete_json(
         system,
-        user,
+        message,
         kind="fast",
         temperature=0.5,
         max_tokens=600,
@@ -87,8 +119,11 @@ def _new_task(req: ChatRequest) -> ChatResponse:
         "common_mistakes": (data.get("common_mistakes") or [])[:3],
     }
     
+    # Саму умову фронтенд показує в картці задачі (`task.question`), тож у репліці її не
+    # повторюємо; backend і так передає `task` у наступних запитах.
+    lead = f"Тримай задачу на тему «{topic}» 👇" if topic else "Тримай задачу 👇"
     return ChatResponse(
-        reply=f"Завдання: {task['question']}",
+        reply=f"{lead} Розв'яжи й напиши відповідь нижче.",
         intent=IntentEnum.practice,
         topic_id=req.topic_id,
         task=task,

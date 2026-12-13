@@ -1,6 +1,7 @@
 import asyncio
 from functools import partial
 
+from app.chips import chip_action
 from app.llm import complete
 from app.schemas import ChatRequest, ChatResponse, IntentEnum
 
@@ -16,6 +17,13 @@ def _context(req: ChatRequest) -> str:
 
 async def run(req: ChatRequest) -> ChatResponse:
   message = (req.message or "").strip()
+  if chip_action(message) == "explain":
+    # «⛏️ Копати глибше»: продовжуємо тему з історії розмови, а не пояснюємо текст кнопки
+    message = (
+        "Поясни попередню тему глибше: ще один приклад і цікавий факт."
+        if req.history
+        else ""
+    )
 
   # Немає ні питання, ні теми — нема що пояснювати
   if not message and not req.topic:
