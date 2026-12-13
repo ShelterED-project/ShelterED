@@ -4,6 +4,7 @@ import { getErrorMessage } from '@/features/auth/errors'
 import { useClassScheduleQuery, useSubjectsQuery } from '@/features/teacher/teacherApi'
 import type { ScheduleItem } from '@/features/teacher/teacherApi'
 import { useConfirm } from '@/shared/ui/useConfirm'
+import Select from '@/shared/ui/Select'
 import { dayLabel, hhmm, schedule as t } from './content'
 import { useCreateOverrideMutation, useDeleteOverrideMutation, useOverridesQuery, useSlotsQuery } from './scheduleApi'
 import type { Slot } from './scheduleApi'
@@ -44,14 +45,14 @@ function LessonForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-2 rounded-lg bg-surface-2 p-3">
-      <select aria-label={t.subject} value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className={input}>
+      <Select aria-label={t.subject} value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className={input}>
         <option value="">{t.subject}</option>
         {(subjects.data ?? []).map((s) => (
           <option key={s.id} value={s.id}>
             {s.name}
           </option>
         ))}
-      </select>
+      </Select>
       <div className="flex items-center gap-2">
         <input
           type="time"

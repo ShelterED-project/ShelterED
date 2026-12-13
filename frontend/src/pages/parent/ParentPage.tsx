@@ -52,7 +52,7 @@ export default function ParentPage() {
               />
               <Kpis progress={dashboard.progress} knowledgeMap={dashboard.knowledgeMap} />
               <div className="flex flex-col gap-5 md:gap-6 xl:flex-row">
-                <WeekChart progress={dashboard.progress} className="xl:flex-1" />
+                <WeekChart progress={dashboard.progress} className="xl:flex-1 xl:self-start" />
                 <Homework
                   progress={dashboard.progress}
                   knowledgeMap={dashboard.knowledgeMap}

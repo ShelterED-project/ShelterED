@@ -170,6 +170,7 @@ export const calmPage = {
 
 export const mePage = {
   title: 'Я',
+  filter: { subject: 'Предмет', allSubjects: 'Усі предмети' },
   updated: (time: string) => `Оновлено ${time}`,
   notComputed: 'Сервер ще не порахував твій прогрес. Пройди урок, і він зʼявиться.',
   loading: 'Завантаження…',
@@ -185,6 +186,7 @@ export const mePage = {
   tests: {
     title: 'Мої тести',
     empty: 'Тестів поки немає.',
+    emptySubject: 'З цього предмета тестів поки немає.',
     status: {
       closing_soon: 'Скоро закінчиться вікно',
       pending: 'Ще не здано',

@@ -23,6 +23,7 @@ import { bytesLabel } from '@/pages/settings/content'
 import { matchesSearch } from '@/shared/lib/search'
 import { generateId } from '@/shared/lib/uuid'
 import Spinner from '@/shared/ui/Spinner'
+import Select from '@/shared/ui/Select'
 import TeacherHeader from '../sections/TeacherHeader'
 import TeacherSidebar from '../sections/TeacherSidebar'
 import TeacherTabs from '../sections/TeacherTabs'
@@ -91,7 +92,7 @@ function NewLessonForm({ onCancel }: { onCancel: () => void }) {
       <h2 className="font-heading text-xl leading-7 text-parchment">{newLesson.title}</h2>
       <label className="flex flex-col gap-1 text-sm text-muted">
         {newLesson.subject}
-        <select required value={subjectId} onChange={(e) => setPicked(e.target.value)} className={field}>
+        <Select required value={subjectId} onChange={(e) => setPicked(e.target.value)} className={field}>
           <option value="" disabled>
             {newLesson.chooseSubject}
           </option>
@@ -100,7 +101,7 @@ function NewLessonForm({ onCancel }: { onCancel: () => void }) {
               {s.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="flex flex-col gap-1 text-sm text-muted">
         {newLesson.name}

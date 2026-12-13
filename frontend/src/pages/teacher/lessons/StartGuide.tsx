@@ -11,6 +11,7 @@ import type { LessonOut } from '@/features/teacher/lessonEditorApi'
 import { useLessonsQuery } from '@/features/teacher/teacherApi'
 import { generateId } from '@/shared/lib/uuid'
 import Spinner from '@/shared/ui/Spinner'
+import Select from '@/shared/ui/Select'
 import { editor, guideSteps } from './content'
 import { focusOnMount, jumpTo } from './jump'
 import { tracked } from './saveStatus'
@@ -106,14 +107,14 @@ export default function StartGuide({ lesson }: { lesson: LessonOut }) {
         <div className="flex flex-col gap-2 border-t border-line-soft pt-4">
           <p className="text-sm font-semibold text-parchment">{g.fromCopy}</p>
           <div className="flex flex-col gap-2 md:flex-row">
-            <select aria-label={g.chooseLesson} value={source} onChange={(e) => setSource(e.target.value)} className={`${field} md:flex-1`}>
+            <Select aria-label={g.chooseLesson} value={source} onChange={(e) => setSource(e.target.value)} className={field} wrapperClassName="md:flex-1">
               <option value="">{g.chooseLesson}</option>
               {others.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.title}
                 </option>
               ))}
-            </select>
+            </Select>
             <button type="button" disabled={!source || busy !== null} onClick={() => void fromCopy()} className={secondaryButton}>
               {busy === 'copy' && <Spinner />}
               {g.copyHere}

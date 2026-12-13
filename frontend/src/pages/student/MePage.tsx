@@ -2,6 +2,8 @@ import { useCurrentUser } from '@/features/auth/useCurrentUser'
 import type { StudentProgress, StudentTest, StudentTestStatus } from '@/features/student/studentApi'
 import { useStudentProgress } from '@/features/student/useStudentProgress'
 import TestFeedbackCard from '@/features/test-analysis/TestFeedbackCard'
+import SubjectFilter from '@/shared/ui/SubjectFilter'
+import { useSubjectFilter } from '@/shared/ui/useSubjectFilter'
 import { mePage } from './content'
 import PageHeader, { MobileTitle } from './sections/PageHeader'
 import StudentSidebar from './sections/StudentSidebar'
@@ -66,7 +68,7 @@ const statusColor: Record<StudentTestStatus, string> = {
   passed: 'text-safe',
 }
 
-function TestsCard({ tests }: { tests: StudentTest[] }) {
+function TestsCard({ tests, emptyText }: { tests: StudentTest[]; emptyText: string }) {
   const t = mePage.tests
   const sorted = [...tests].sort(
     (a, b) => statusOrder[a.status] - statusOrder[b.status] || (a.deadline ?? '').localeCompare(b.deadline ?? ''),
@@ -75,7 +77,7 @@ function TestsCard({ tests }: { tests: StudentTest[] }) {
     <section className={card}>
       <h2 className={heading}>{t.title}</h2>
       {sorted.length === 0 ? (
-        <p className="text-sm text-muted">{t.empty}</p>
+        <p className="text-sm text-muted">{emptyText}</p>
       ) : (
         <ul className="flex flex-col">
           {sorted.map((test, i) => (
@@ -138,6 +140,11 @@ function LessonsCard({ lessons }: { lessons: StudentProgress['lessons'] }) {
 export default function MePage() {
   const user = useCurrentUser()
   const { progress, isLoading, isOffline } = useStudentProgress()
+  const lessons = progress?.lessons ?? []
+  const { subjects, subject, setSubject } = useSubjectFilter(lessons.map((l) => l.subject_name))
+  const subjectOf = new Map(lessons.map((l) => [l.lesson_id, l.subject_name]))
+  const shownLessons = subject ? lessons.filter((l) => l.subject_name === subject) : lessons
+  const shownTests = (progress?.tests ?? []).filter((test) => !subject || subjectOf.get(test.lesson_id) === subject)
 
   const status = isLoading
     ? mePage.loading
@@ -159,14 +166,23 @@ export default function MePage() {
           {isOffline && progress && <p className="text-sm text-dim">{mePage.offline}</p>}
           {!progress && !isLoading && <TestFeedbackCard studentId={user?.id ?? null} audience="student" />}
           {progress && (
+            <SubjectFilter
+              subjects={subjects}
+              value={subject}
+              onChange={setSubject}
+              label={mePage.filter.subject}
+              allLabel={mePage.filter.allSubjects}
+            />
+          )}
+          {progress && (
             <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:gap-6">
               <div className="flex flex-col gap-5 xl:w-[400px] xl:shrink-0 xl:gap-6">
                 <StudyCard study={progress.study} />
-                <TestsCard tests={progress.tests} />
+                <TestsCard tests={shownTests} emptyText={subject ? mePage.tests.emptySubject : mePage.tests.empty} />
               </div>
               <div className="flex flex-col gap-5 xl:min-w-0 xl:flex-1 xl:gap-6">
                 <TestFeedbackCard studentId={user?.id ?? null} audience="student" />
-                <LessonsCard lessons={progress.lessons} />
+                <LessonsCard lessons={shownLessons} />
               </div>
             </div>
           )}

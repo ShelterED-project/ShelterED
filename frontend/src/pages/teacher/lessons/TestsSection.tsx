@@ -20,6 +20,7 @@ import { addButton, card, field, iconButton, inlineField, secondaryButton } from
 import { useAutosave } from './useAutosave'
 import { useSortable } from './useSortable'
 import { useConfirm } from '@/shared/ui/useConfirm'
+import Select from '@/shared/ui/Select'
 
 const WINDOWS = [24, 48, 72] as const
 
@@ -101,11 +102,12 @@ function TestItem({ lessonId, test, readOnly, fresh }: { lessonId: string; test:
           onBlur={title.flush}
           className={inlineField}
         />
-        <select
+        <Select
           aria-label={t.window}
           value={hours.value ?? ''}
           disabled={readOnly}
           onChange={(e) => hours.set(e.target.value ? (Number(e.target.value) as WindowHours) : null)}
+          compact
           className={`${field} h-10 text-sm`}
         >
           <option value="">{t.noWindow}</option>
@@ -114,7 +116,7 @@ function TestItem({ lessonId, test, readOnly, fresh }: { lessonId: string; test:
               {t.windowHours(h)}
             </option>
           ))}
-        </select>
+        </Select>
         {!readOnly && (
           <button type="button" aria-label={t.deleteTest} title={t.deleteTest} disabled={deleting} onClick={() => void del()} className={iconButton}>
             {deleting ? <Spinner /> : '✕'}

@@ -6,6 +6,7 @@ import { childName } from '@/features/parent/useParentChildren'
 import { card, heading, outlineButton } from '@/pages/settings/sections/styles'
 import { shortDateLabel } from '@/shared/lib/date'
 import { useConfirm } from '@/shared/ui/useConfirm'
+import Select from '@/shared/ui/Select'
 import { deletion as t, reasonLabels, statusLabels } from './content'
 import { useDeletionRequestsQuery, useRequestDeletionMutation } from './privacyApi'
 import type { DeletionReason } from './privacyApi'
@@ -58,16 +59,16 @@ export default function ParentDeletionCard({ childList }: { childList: ParentChi
       {childList.length > 0 && (
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
           {childList.length > 1 && (
-            <select aria-label={t.child} value={childId} onChange={(e) => setChildId(e.target.value)} className={field}>
+            <Select aria-label={t.child} value={childId} onChange={(e) => setChildId(e.target.value)} className={field}>
               <option value="">{t.child}</option>
               {childList.map((c) => (
                 <option key={c.child_id} value={c.child_id}>
                   {childName(c)}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
-          <select
+          <Select
             aria-label={t.reason}
             value={reason}
             onChange={(e) => setReason(e.target.value as DeletionReason | '')}
@@ -79,7 +80,7 @@ export default function ParentDeletionCard({ childList }: { childList: ParentChi
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
           <button type="submit" disabled={isLoading} className={`${outlineButton} text-danger`}>
             {isLoading ? t.submitting : t.submit}
           </button>

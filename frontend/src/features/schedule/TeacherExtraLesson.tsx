@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { getErrorMessage } from '@/features/auth/errors'
 import { useLessonsQuery } from '@/features/teacher/teacherApi'
+import Select from '@/shared/ui/Select'
 import { schedule as t } from './content'
 import { useCreateExtraLessonMutation } from './scheduleApi'
 
@@ -62,14 +63,14 @@ export default function TeacherExtraLesson({ classId, date }: { classId: string;
       {published.length === 0 ? (
         <p className="text-xs text-muted">{t.noPublished}</p>
       ) : (
-        <select aria-label={t.lesson} value={lessonId} onChange={(e) => setLessonId(e.target.value)} className={input}>
+        <Select aria-label={t.lesson} value={lessonId} onChange={(e) => setLessonId(e.target.value)} className={input}>
           <option value="">{t.lessonPlaceholder}</option>
           {published.map((l) => (
             <option key={l.id} value={l.id}>
               {l.title}
             </option>
           ))}
-        </select>
+        </Select>
       )}
       <p className="text-xs text-dim">{t.timeOptional}</p>
       <div className="flex items-center gap-2">

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import TestAnalysisPanel from '@/features/test-analysis/TestAnalysisPanel'
 import { useClassResults } from '@/features/teacher/useClassResults'
-import type { ClassGaps, ClassProgress, ClassTest, ClassTests, TestResultStatus } from '@/features/teacher/teacherApi'
+import type { ClassGaps, ClassProgress, ClassTest, TestResultStatus } from '@/features/teacher/teacherApi'
+import SubjectFilter from '@/shared/ui/SubjectFilter'
+import { useSubjectFilter } from '@/shared/ui/useSubjectFilter'
 import { classMap, testStatus } from './content'
 import TeacherHeader from './sections/TeacherHeader'
 import TeacherSidebar from './sections/TeacherSidebar'
@@ -29,14 +31,13 @@ function Bar({ pct, accent }: { pct: number; accent?: boolean }) {
   )
 }
 
-function ProgressSection({ progress }: { progress: ClassProgress | null }) {
+function ProgressSection({ lessons, emptyText }: { lessons: ClassProgress['lessons']; emptyText: string }) {
   const t = classMap.progress
-  const lessons = progress?.lessons ?? []
   return (
     <section className={card}>
       <h2 className={heading}>{t.title}</h2>
       {lessons.length === 0 ? (
-        <p className="text-sm text-muted">{t.empty}</p>
+        <p className="text-sm text-muted">{emptyText}</p>
       ) : (
         <ul className="flex flex-col">
           {lessons.map((lesson, i) => (
@@ -80,8 +81,9 @@ function TestCard({ test, classId }: { test: ClassTest; classId: string | undefi
     >
       <summary className="cursor-pointer list-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none">
         <p className="text-[15px] leading-[22.5px] font-medium text-parchment">
-          {test.lesson_title}: {test.title}
+          {test.lesson_title}
         </p>
+        <p className="text-sm text-muted">{test.title}</p>
         <p className="text-xs text-dim">
           {test.window_hours ? t.window(test.window_hours) : t.noWindow} · {testStatus.passed} {test.counts.passed} ·{' '}
           {testStatus.not_passed} {test.counts.not_passed} · {testStatus.closing_soon} {test.counts.closing_soon} ·{' '}
@@ -127,34 +129,40 @@ function TestCard({ test, classId }: { test: ClassTest; classId: string | undefi
   )
 }
 
-function TestsSection({ tests, classId }: { tests: ClassTests | null; classId: string | undefined }) {
+function TestsSection({
+  tests,
+  passScore,
+  classId,
+  emptyText,
+}: {
+  tests: ClassTest[]
+  passScore: number | null
+  classId: string | undefined
+  emptyText: string
+}) {
   const t = classMap.tests
-  const list = tests?.tests ?? []
   return (
     <section className={card}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className={heading}>{t.title}</h2>
-        {tests && <p className="text-xs text-dim">{t.passScore(tests.pass_score)}</p>}
+        {passScore !== null && <p className="text-xs text-dim">{t.passScore(passScore)}</p>}
       </div>
-      {list.length === 0 ? (
-        <p className="text-sm text-muted">{t.empty}</p>
+      {tests.length === 0 ? (
+        <p className="text-sm text-muted">{emptyText}</p>
       ) : (
-        list.map((test) => (
-          <TestCard key={test.test_id} test={test} classId={classId} />
-        ))
+        tests.map((test) => <TestCard key={test.test_id} test={test} classId={classId} />)
       )}
     </section>
   )
 }
 
-function GapsSection({ gaps }: { gaps: ClassGaps | null }) {
+function GapsSection({ topics, emptyText }: { topics: ClassGaps['topics']; emptyText: string }) {
   const t = classMap.gaps
-  const topics = gaps?.topics.filter((topic) => topic.tests_scored > 0) ?? []
   return (
     <section className={card}>
       <h2 className={heading}>{t.title}</h2>
       {topics.length === 0 ? (
-        <p className="text-sm text-muted">{t.empty}</p>
+        <p className="text-sm text-muted">{emptyText}</p>
       ) : (
         <ul className="flex flex-col">
           {topics.map((topic, i) => (
@@ -188,6 +196,18 @@ function GapsSection({ gaps }: { gaps: ClassGaps | null }) {
 
 export default function ClassMapPage() {
   const { teacherClass, progress, tests, gaps, isLoading, isOffline } = useClassResults()
+  const lessons = progress?.lessons ?? []
+  const topics = gaps?.topics.filter((topic) => topic.tests_scored > 0) ?? []
+  // Один фільтр на всю сторінку: тести, прогрес і прогалини одного предмета.
+  const { subjects, subject, setSubject } = useSubjectFilter([
+    ...lessons.map((l) => l.subject_name),
+    ...topics.map((topic) => topic.subject_name),
+  ])
+  const subjectOf = new Map(lessons.map((l) => [l.lesson_id, l.subject_name]))
+  const shownLessons = subject ? lessons.filter((l) => l.subject_name === subject) : lessons
+  const shownTests = (tests?.tests ?? []).filter((test) => !subject || subjectOf.get(test.lesson_id) === subject)
+  const shownTopics = subject ? topics.filter((topic) => topic.subject_name === subject) : topics
+  const empty = (text: string) => (subject ? classMap.filter.emptySubject : text)
 
   return (
     <div className="flex min-h-screen">
@@ -206,13 +226,25 @@ export default function ClassMapPage() {
             </p>
             {isOffline && <p className="text-sm text-dim">{classMap.offline}</p>}
           </div>
+          <SubjectFilter
+            subjects={subjects}
+            value={subject}
+            onChange={setSubject}
+            label={classMap.filter.subject}
+            allLabel={classMap.filter.allSubjects}
+          />
           <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:gap-6">
             <div className="flex flex-col gap-5 xl:min-w-0 xl:flex-1 xl:gap-6">
-              <TestsSection tests={tests} classId={teacherClass?.id} />
-              <ProgressSection progress={progress} />
+              <TestsSection
+                tests={shownTests}
+                passScore={tests?.pass_score ?? null}
+                classId={teacherClass?.id}
+                emptyText={empty(classMap.tests.empty)}
+              />
+              <ProgressSection lessons={shownLessons} emptyText={empty(classMap.progress.empty)} />
             </div>
             <div className="flex flex-col gap-5 xl:w-[420px] xl:shrink-0 xl:gap-6">
-              <GapsSection gaps={gaps} />
+              <GapsSection topics={shownTopics} emptyText={empty(classMap.gaps.empty)} />
             </div>
           </div>
         </main>

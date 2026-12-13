@@ -14,6 +14,7 @@ import ClassStudents from '@/features/school/ClassStudents'
 import type { ClassOut } from '@/features/teacher/teacherApi'
 import { dateTimeLabel } from '@/shared/lib/date'
 import { useConfirm } from '@/shared/ui/useConfirm'
+import Select from '@/shared/ui/Select'
 import { classesPage as t } from '../content'
 import ClassForm from './ClassForm'
 
@@ -120,12 +121,13 @@ export default function ClassCard({ klass, teachers }: Props) {
           ))}
         </ul>
         {available.length > 0 && (
-          <select
+          <Select
             aria-label={t.addTeacher}
             value=""
             disabled={teacherState.isLoading}
             onChange={(e) => e.target.value && void setTeacher({ classId: klass.id, teacherId: e.target.value, assigned: true })}
-            className="h-11 max-w-xs rounded-[10px] border border-line bg-surface px-3 text-sm text-parchment focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+            wrapperClassName="max-w-xs"
+            className="h-11 rounded-[10px] border border-line bg-surface px-3 text-sm text-parchment focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
           >
             <option value="">{t.addTeacher}</option>
             {available.map((teacher) => (
@@ -133,7 +135,7 @@ export default function ClassCard({ klass, teachers }: Props) {
                 {userName(teacher)}
               </option>
             ))}
-          </select>
+          </Select>
         )}
       </div>
 

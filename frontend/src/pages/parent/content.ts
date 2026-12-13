@@ -112,6 +112,7 @@ export const visibility = {
 export const progressPage = {
   title: 'Прогрес дитини',
   subtitle: (name: string) => `Уроки, тести й теми: ${name}`,
+  filter: { subject: 'Предмет', allSubjects: 'Усі предмети' },
   lessons: {
     title: 'Уроки дитини',
     empty: 'Дитина ще не проходила уроків.',
@@ -121,6 +122,7 @@ export const progressPage = {
   tests: {
     title: 'Тести дитини',
     empty: 'Дитина ще не проходила тестів.',
+    emptySubject: 'З цього предмета тестів поки немає.',
     score: (score: number) => `${Math.round(score)}%`,
     attempts: (n: number) => `${n} ${pluralUk(n, ['спроба', 'спроби', 'спроб'])}`,
     deadline: (date: string) => `до ${date}`,
@@ -128,6 +130,7 @@ export const progressPage = {
   map: {
     title: 'Мапа знань дитини',
     empty: 'У дитини ще немає предметів.',
+    emptySubject: 'З цього предмета даних поки немає.',
     lessons: (done: number, total: number) => `${done} з ${total} уроків`,
     gap: 'варто повторити',
     score: (score: number) => `середній бал ${Math.round(score)}%`,

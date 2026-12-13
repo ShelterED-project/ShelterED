@@ -107,6 +107,7 @@ export const gaps = {
 }
 
 export const classMap = {
+  filter: { subject: 'Предмет', allSubjects: 'Усі предмети', emptySubject: 'З цього предмета даних ще немає.' },
   title: 'Мапа класу',
   updated: (time: string) => `Оновлено о ${time}`,
   notComputed: 'Сервер ще не порахував результати класу.',
