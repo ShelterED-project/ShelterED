@@ -51,20 +51,16 @@ export default function ParentPage() {
                 isOffline={dashboard.isOffline}
               />
               <Kpis progress={dashboard.progress} knowledgeMap={dashboard.knowledgeMap} />
-              <div className="flex flex-col gap-5 md:gap-6 xl:flex-row">
-                <WeekChart progress={dashboard.progress} className="xl:flex-1 xl:self-start" />
-                <Homework
-                  progress={dashboard.progress}
-                  knowledgeMap={dashboard.knowledgeMap}
-                  className="xl:w-[400px] xl:shrink-0"
-                />
-              </div>
-              <div className="flex flex-col gap-5 md:gap-6 xl:flex-row">
+              {/* Дві колонки, а не ряди: «Повідомлення» без непрочитаних не показуються, і ряд лишав би дірку. */}
+              <div className="flex flex-col gap-5 md:gap-6 xl:flex-row xl:items-start">
                 <div className="flex flex-col gap-5 md:gap-6 xl:min-w-0 xl:flex-1">
+                  <WeekChart progress={dashboard.progress} />
                   <MessagesCard />
-                  <LinkChild onLinked={select} />
                 </div>
-                <Visibility className="xl:w-[400px] xl:shrink-0" />
+                <div className="flex flex-col gap-5 md:gap-6 xl:w-[400px] xl:shrink-0">
+                  <Homework progress={dashboard.progress} knowledgeMap={dashboard.knowledgeMap} />
+                  <Visibility />
+                </div>
               </div>
             </>
           )}
