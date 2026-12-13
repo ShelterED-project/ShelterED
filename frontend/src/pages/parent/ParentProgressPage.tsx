@@ -190,10 +190,10 @@ export default function ParentProgressPage() {
               <div className="flex flex-col gap-5 md:gap-6 xl:min-w-0 xl:flex-1">
                 <LessonsCard progress={dashboard.progress} />
                 <TestsCard progress={dashboard.progress} />
-                <TestFeedbackCard studentId={childId} audience="parent" />
               </div>
               <div className="flex flex-col gap-5 md:gap-6 xl:w-[400px] xl:shrink-0">
                 <MapCard knowledgeMap={dashboard.knowledgeMap} />
+                <TestFeedbackCard studentId={childId} audience="parent" />
                 <WellbeingCard wellbeing={wellbeing} isOffline={wellbeingOffline} />
               </div>
             </div>
